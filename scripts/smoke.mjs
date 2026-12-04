@@ -141,7 +141,9 @@ same((await call(host.cookie, 'GET', '/api/stage')).body.ceremony, undefined, 't
 
 // ---- photos -----------------------------------------------------------------------------
 step('secret photos');
-const angel = members[0];
+// Follow a pair that does not involve the host: the host's account also runs the big screen,
+// so it is allowed to load photos during the reveal, which is not what these checks are about.
+const angel = members.find((person) => wardOf.get(person.id) !== host.id);
 const ward = matched.find((person) => person.id === wardOf.get(angel.id));
 const bystander = matched.find((person) => ![angel.id, ward.id, host.id].includes(person.id));
 const uploaded = await call(angel.cookie, 'POST', '/api/photos', { form: photoForm('one') });
