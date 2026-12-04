@@ -1,0 +1,13 @@
+[Unit]
+Description=Arizona Team Christmas backup
+
+[Service]
+Type=oneshot
+EnvironmentFile=/data00/home/zhaochengxin/apps/arizona-christmas/shared/app.env
+Environment=BACKUP_DIR=/data00/home/zhaochengxin/apps/arizona-christmas/backups
+Environment=BACKUP_KEEP=14
+WorkingDirectory=/data00/home/zhaochengxin/apps/arizona-christmas/current
+ExecStart=/data00/home/zhaochengxin/apps/arizona-christmas/runtime/node/bin/node tools/backup.mjs
+UMask=0077
+StandardOutput=append:/data00/home/zhaochengxin/apps/arizona-christmas/shared/logs/backup.log
+StandardError=inherit

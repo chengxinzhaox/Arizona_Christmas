@@ -1,0 +1,11 @@
+[Unit]
+Description=Arizona Team Christmas daily backup
+
+[Timer]
+OnCalendar=*-*-* 04:25:00
+RandomizedDelaySec=300
+# Catch up after the machine was off at the scheduled time.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

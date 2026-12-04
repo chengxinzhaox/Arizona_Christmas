@@ -364,7 +364,7 @@
   position: absolute;
   left: 0;
   top: calc(var(--s) / 2 + var(--u) * 0.9);
-  font-size: max(calc(var(--u) * 1.5), calc(var(--s) * 0.2));
+  font-size: max(calc(var(--u) * 1.7), calc(var(--s) * 0.2));
   letter-spacing: 0.08em;
   white-space: nowrap;
   color: var(--ivory-80);
@@ -1100,9 +1100,9 @@
 }
 
 .podium-stem {
-  width: 1px;
+  width: max(1px, calc(var(--u) * 0.14));
   margin-top: calc(var(--u) * 1.6);
-  background: linear-gradient(180deg, var(--gold), rgba(220, 188, 120, 0));
+  background: linear-gradient(180deg, var(--gold-hi), rgba(220, 188, 120, 0.1));
 }
 
 .podium-column[data-rest] {

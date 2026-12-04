@@ -56,7 +56,8 @@ export function Garland({
   const layout = useMemo(() => {
     if (!width || people.length === 0) return { items: [] as Hung[], height: 0 };
     const pitch = size * (1 + gap);
-    const rowHeight = size * 1.72;
+    // Room for the ornament, its name, and the uneven thread lengths of the row below.
+    const rowHeight = size * 1.9;
     const sizes = rowSizes(people.length, Math.max(2, Math.floor((width + size * gap) / pitch)));
     const items: Hung[] = [];
     let index = 0;
