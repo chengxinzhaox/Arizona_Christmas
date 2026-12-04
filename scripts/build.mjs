@@ -37,6 +37,9 @@ await bundle({
 
 copyFileSync(path.join(root, 'deploy/start.sh'), path.join(dist, 'start.sh'));
 chmodSync(path.join(dist, 'start.sh'), 0o755);
+// Shipped so each release can be checked on the server before it goes live.
+mkdirSync(path.join(dist, 'tools'));
+copyFileSync(path.join(root, 'scripts/smoke.mjs'), path.join(dist, 'tools/smoke.mjs'));
 
 const manifest = {
   name: pkg.name,
