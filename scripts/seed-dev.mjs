@@ -7,6 +7,7 @@
 //   node scripts/seed-dev.mjs phase <name>      admin: mission | ceremony | awards
 //   node scripts/seed-dev.mjs show <action>     admin: next | prev | restart | scene:<name>
 //   node scripts/seed-dev.mjs votes <award>     everyone votes: useless | surprise
+//   node scripts/seed-dev.mjs scatter <award>   everyone votes for a different person (worst case for the count)
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,10 @@ const NAMES = [
   ADMIN, '林知夏', '周予安', '陈星野', '苏慕白', '许清嘉', '顾南乔', '沈亦舟', '江晚晴', '叶书禾',
   '秦朗', '温以宁', '陆景行', '宋时雨', '何川', '方可', '夏至', '白露', 'Olivia Chen', '孟冬',
   '唐棠', '黎明', '乔安', '郁青',
+  // Enough for a large team, with a few long names to stress the layouts.
+  '欧阳明月', '韩松', '贺兰山', 'Alexander Wu', '司马相如', '程心', '罗辑', '云天明', '艾小米', '关一帆',
+  '章北海', '丁仪', '史强', '汪淼', '叶文洁', '庄颜', '常伟思', '吴岳', '东方延绪', '蓝西',
+  '褚岩', '北宫伯伦', '艾AA', '维德',
 ];
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost):/.test(ORIGIN)) {
@@ -173,7 +178,19 @@ if (command === 'users') {
     else console.log(person.name, result.status, result.json?.error?.code);
   }
   console.log(`cast ${cast} votes`);
+} else if (command === 'scatter') {
+  // Votes spread over many candidates, with a narrow leading group.
+  const people = await everyone(currentCount());
+  let cast = 0;
+  for (const [index, person] of people.entries()) {
+    const target = index % 5 === 0 ? people[3] : index % 7 === 0 ? people[8] : people[(index + 1) % people.length];
+    const candidate = target.id === person.id ? people[(index + 2) % people.length] : target;
+    const result = await call(person.cookie, 'POST', '/api/votes', { award: argument, candidateId: candidate.id });
+    if (result.ok) cast += 1;
+    else console.log(person.name, result.status, result.json?.error?.code);
+  }
+  console.log(`cast ${cast} votes`);
 } else {
-  console.error('usage: node scripts/seed-dev.mjs users|match|photos|phase|show|votes [argument]');
+  console.error('usage: node scripts/seed-dev.mjs users|match|photos|phase|show|votes|scatter [argument]');
   process.exit(1);
 }

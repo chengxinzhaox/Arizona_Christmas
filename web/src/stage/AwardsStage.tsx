@@ -101,20 +101,39 @@ function Paparazzi({ data, sceneAt, api }: { data: NonNullable<StageAwards['papa
 
 // ---- voting open -------------------------------------------------------------------------
 
+/** The band of the screen the voters may fill, in stage units. */
+const VOTERS_WIDTH = 104;
+const VOTERS_HEIGHT = 47;
+
+/** The largest ornament size at which everyone still fits in the band, however many they are. */
+function fitVoters(count: number) {
+  let fit = { size: 3.2, cell: 6.2, gapX: 1.2, gapY: 1.4 };
+  for (let size = 7.4; size >= 3.2; size -= 0.2) {
+    // A cell is at least wide enough for a three-character name.
+    fit = { size, cell: Math.max(size + 2, 6.2), gapX: Math.max(1.2, size * 0.42), gapY: Math.max(1.4, size * 0.44) };
+    const columns = Math.max(1, Math.floor((VOTERS_WIDTH + fit.gapX) / (fit.cell + fit.gapX)));
+    const rows = Math.ceil(count / columns);
+    // Ornament, a small gap, one line of name.
+    if (rows * (size + 3.2) + (rows - 1) * fit.gapY <= VOTERS_HEIGHT) break;
+  }
+  return fit;
+}
+
 function VoteScene({ vote, people, joinUrl }: { vote: NonNullable<StageAwards['vote']>; people: Person[]; joinUrl: string }) {
   const award = AWARDS[vote.award];
   const voted = useMemo(() => new Set(vote.votedIds), [vote.votedIds]);
   const complete = vote.total > 0 && voted.size >= vote.total;
+  const fit = useMemo(() => fitVoters(people.length), [people.length]);
   return (
     <div className="award votescene" data-complete={complete || undefined}>
       <header className="award-head">
         <span className="label">投票 · {award.round}</span>
         <h1>{award.title}</h1>
       </header>
-      <div className="voters">
+      <div className="voters" style={{ '--cell': fit.cell, '--gap-x': fit.gapX, '--gap-y': fit.gapY } as CSSProperties}>
         {people.map((person) => (
           <span key={person.id} className="voter" data-voted={voted.has(person.id) || undefined}>
-            <Bauble person={person} size="calc(var(--u) * 7.4)" cap={false} />
+            <Bauble person={person} size={`calc(var(--u) * ${fit.size.toFixed(2)})`} cap={false} />
             <i>{person.name}</i>
           </span>
         ))}
@@ -133,6 +152,8 @@ function VoteScene({ vote, people, joinUrl }: { vote: NonNullable<StageAwards['v
 
 const COUNT_LEAD = 2200;
 const WINNER_HOLD = 2000;
+/** Rows on screen at once. With a large field only the front of it is shown; the rest wait just below. */
+const MAX_LANES = 10;
 
 /**
  * Paces the count by what is at stake rather than by position: brisk while it is anyone's
@@ -237,7 +258,13 @@ function Race({
   // The breath before the deciding ballot, and the rush after it.
   const tense = !crowned && shown > 0 && shown <= decisive && decisive - shown <= 1;
   const surge = !crowned && shown > decisive;
-  const lane = Math.min(9.6, 60 / Math.max(lanes, 1));
+  const visible = Math.min(lanes, MAX_LANES);
+  const lane = Math.min(9.6, 60 / Math.max(visible, 1));
+  // When the field is larger than the screen, the last row belongs to whoever was just voted for
+  // (if they are outside the leaders), so every ballot is seen to land somewhere.
+  const front = lanes > MAX_LANES ? MAX_LANES - 1 : visible;
+  const latestPlace = latest === null || latest === undefined ? -1 : (rows.place.get(latest) ?? -1);
+  const guest = lanes > MAX_LANES ? (latestPlace >= front ? latest : (rows.ranked[front]?.person.id ?? null)) : null;
 
   if (total === 0) {
     return (
@@ -258,37 +285,56 @@ function Race({
         <h1>{award.title}</h1>
       </header>
 
-      <div className="lanes" style={{ '--lane': `calc(var(--u) * ${lane.toFixed(2)})`, height: `calc(var(--u) * ${(lane * lanes).toFixed(2)})` } as CSSProperties}>
+      <div className="lanes" style={{ '--lane': `calc(var(--u) * ${lane.toFixed(2)})`, height: `calc(var(--u) * ${(lane * visible).toFixed(2)})` } as CSSProperties}>
         <span className="lanes-finish" aria-hidden="true" />
-        {rows.inOrder.map((row) => (
-          <div
-            key={row.person.id}
-            className="lane"
-            data-lead={(row.votes === leading && !crowned) || undefined}
-            data-hit={row.person.id === latest || undefined}
-            style={{ '--row': rows.place.get(row.person.id), '--fill': row.votes / finalTop } as CSSProperties}
-          >
-            <Bauble person={row.person} size="calc(var(--lane) * 0.72)" cap={false} />
-            <span className="lane-name">{row.person.name}</span>
-            <span className="lane-track">
-              <span className="lane-bar">
-                <Star key={row.votes} className="lane-spark" size="calc(var(--lane) * 0.3)" />
+        {rows.inOrder.map((row) => {
+          const place = rows.place.get(row.person.id) ?? 0;
+          const isGuest = row.person.id === guest;
+          // Beyond the rows on screen a candidate waits out of sight, and slides in if they climb.
+          const off = place >= front && !isGuest;
+          return (
+            <div
+              key={row.person.id}
+              className="lane"
+              data-lead={(row.votes === leading && !crowned) || undefined}
+              data-hit={row.person.id === latest || undefined}
+              data-off={off || undefined}
+              style={{ '--row': off ? visible : isGuest ? front : place, '--fill': row.votes / finalTop } as CSSProperties}
+            >
+              <Bauble person={row.person} size="calc(var(--lane) * 0.72)" cap={false} />
+              <span className="lane-name">{row.person.name}</span>
+              <span className="lane-track">
+                <span className="lane-bar">
+                  <Star key={row.votes} className="lane-spark" size="calc(var(--lane) * 0.3)" />
+                </span>
               </span>
-            </span>
-            <span className="numeral lane-votes" key={row.votes}>
-              {row.votes}
-            </span>
-          </div>
-        ))}
+              <span className="numeral lane-votes" key={row.votes}>
+                {row.votes}
+              </span>
+            </div>
+          );
+        })}
       </div>
 
+      <p className="race-count numeral" aria-hidden="true">
+        {shown}
+        <i>/</i>
+        {total}
+      </p>
+
       {crowned && (
-        <div className="crown" data-many={winners.length > 1 || undefined}>
+        <div className="crown" data-many={winners.length > 1 || undefined} data-crowd={winners.length > 3 || undefined}>
           <div className="crown-faces">
             {winners.map((row) => (
               <div key={row.person.id} className="crown-face">
-                <WreathArt className="crown-wreath" radius={400} seed={31} leaves={150} berries={8} weight={2.6} />
-                <Bauble person={row.person} size="calc(var(--u) * 21)" cap={false} />
+                {winners.length <= 3 && (
+                  <WreathArt className="crown-wreath" radius={400} seed={31} leaves={150} berries={8} weight={2.6} />
+                )}
+                <Bauble
+                  person={row.person}
+                  size={winners.length <= 3 ? 'calc(var(--u) * 21)' : `calc(var(--u) * ${Math.max(5, Math.min(13, 96 / winners.length - 2)).toFixed(1)})`}
+                  cap={false}
+                />
               </div>
             ))}
           </div>

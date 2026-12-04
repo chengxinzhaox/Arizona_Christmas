@@ -294,12 +294,13 @@
   pointer-events: none;
 }
 
+/* The wreath is drawn around a circle 0.4 of its own width, so it scales with the ring's radius. */
 .ring-art {
   position: absolute;
-  left: calc(var(--u) * -45);
-  top: calc(var(--u) * -45);
-  width: calc(var(--u) * 90);
-  height: calc(var(--u) * 90);
+  left: calc(var(--u) * var(--ring) * -1.25);
+  top: calc(var(--u) * var(--ring) * -1.25);
+  width: calc(var(--u) * var(--ring) * 2.5);
+  height: calc(var(--u) * var(--ring) * 2.5);
   opacity: 0.85;
 }
 
@@ -360,11 +361,20 @@
   cursor: pointer;
 }
 
+/*
+ * A name points away from the centre of the ring: --cx / --sy are the direction of its seat and
+ * --reach how far along it the name is anchored (worked out by the layout code so that names
+ * clear their ornament and each other). The translate slides the label so that it always grows
+ * away from the ring: beside the ornament on the flanks, above at the top, below at the bottom,
+ * and smoothly in between. shared/ring-layout.ts computes with exactly this rule.
+ */
 .slot-name {
+  --away: calc(var(--reach) * var(--u) + var(--s) * var(--grow, 0));
   position: absolute;
-  left: 0;
-  top: calc(var(--s) / 2 + var(--u) * 0.9);
+  left: calc(var(--cx) * var(--away));
+  top: calc(var(--sy) * var(--away));
   font-size: max(calc(var(--u) * 1.7), calc(var(--s) * 0.2));
+  line-height: 1.4;
   letter-spacing: 0.08em;
   white-space: nowrap;
   color: var(--ivory-80);
@@ -372,10 +382,19 @@
   text-shadow:
     0 0 calc(var(--u) * 0.8) var(--night),
     0 0 calc(var(--u) * 0.3) var(--night);
-  translate: -50% 0;
+  translate: calc(-50% + 50% * var(--cx)) calc(-50% + 50% * var(--sy));
   transition:
     opacity 0.4s var(--ease),
-    color 0.25s;
+    color 0.25s,
+    left 0.6s var(--ease),
+    top 0.6s var(--ease);
+}
+
+/* A name too long for the room it has is cut short rather than laid over its neighbours. */
+.slot-name[data-cut] {
+  max-width: calc(var(--max) * var(--u));
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .slot.is-up .slot-name {
@@ -425,9 +444,13 @@
     0 0 calc(var(--s) * 1.1) rgba(243, 222, 170, 0.95);
 }
 
+/* The found ornament swells; its name steps back to make room. */
+.slot.is-found {
+  --grow: 0.2;
+}
+
 .slot.is-found .slot-name {
   color: var(--gold-hi);
-  translate: -50% calc(var(--s) * 0.18);
 }
 
 /* Centre-stage figures get a warm glow. */
@@ -1128,15 +1151,18 @@
 }
 
 /* Voting open. */
+/* Everyone fits in this band; the layout code picks the ornament size that makes it so. */
 .voters {
   position: absolute;
   left: 50%;
-  top: 34%;
+  top: calc(var(--u) * 29);
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   justify-content: center;
-  gap: calc(var(--u) * 3.4) calc(var(--u) * 3.2);
+  gap: calc(var(--u) * var(--gap-y)) calc(var(--u) * var(--gap-x));
   width: calc(var(--u) * 104);
+  height: calc(var(--u) * 49);
   translate: calc(-50% - var(--u) * 18) 0;
 }
 
@@ -1144,8 +1170,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: calc(var(--u) * 1);
-  width: calc(var(--u) * 9.4);
+  gap: calc(var(--u) * 0.9);
+  width: calc(var(--u) * var(--cell));
   opacity: 0.32;
   filter: grayscale(0.7);
   transition:
@@ -1235,7 +1261,8 @@
   height: var(--lane);
   transform: translateY(calc(var(--row) * var(--lane)));
   transition: transform 0.75s var(--ease);
-  animation: lane-in 0.7s var(--ease) both;
+  /* No fill: once it has appeared, opacity belongs to the transitions below. */
+  animation: lane-in 0.7s var(--ease);
 }
 
 @keyframes lane-in {
@@ -1346,6 +1373,39 @@
     opacity 0.8s var(--ease);
 }
 
+/* Ballots counted so far, kept quiet: enough to see how many are still to come. */
+.race-count {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--u) * 4);
+  text-align: center;
+  font-size: calc(var(--u) * 2.4);
+  letter-spacing: 0.14em;
+  color: var(--ivory-40);
+  transition: opacity 0.8s var(--ease);
+  /* Held back only until it fades in, so the later fade-out is a plain transition. */
+  animation: fade 1.2s var(--ease-soft) 1.6s backwards;
+}
+
+.race-count > i {
+  margin: 0 0.4em;
+  font-style: normal;
+  color: var(--ivory-20);
+}
+
+.race[data-crowned] .race-count {
+  opacity: 0;
+}
+
+/* Outside the rows on screen: parked just below the last one, unseen until it climbs. */
+.race .lanes .lane[data-off] {
+  opacity: 0;
+  transition:
+    transform 0.75s var(--ease),
+    opacity 0.5s var(--ease);
+}
+
 .race[data-crowned] .lanes {
   opacity: 0;
   filter: blur(6px);
@@ -1430,6 +1490,30 @@
 .crown[data-many] .crown-face {
   width: calc(var(--u) * 28);
   height: calc(var(--u) * 28);
+}
+
+/* A many-way tie: a row of ornaments without wreaths, and names allowed to wrap. */
+.crown[data-crowd] {
+  top: calc(var(--u) * 34);
+}
+
+.crown[data-crowd] .crown-faces {
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: calc(var(--u) * 2);
+  max-width: calc(var(--u) * 150);
+}
+
+.crown[data-crowd] .crown-face {
+  width: auto;
+  height: auto;
+}
+
+.crown[data-crowd] .crown-name {
+  max-width: calc(var(--u) * 150);
+  font-size: calc(var(--u) * 3.4);
+  line-height: 1.7;
+  text-align: center;
 }
 
 /* Closing scene. */

@@ -748,6 +748,17 @@ main {
   margin-top: 44px;
 }
 
+.ballot[data-dense] {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px 0;
+  margin-top: 36px;
+}
+
+.ballot[data-dense] .candidate > span:last-child {
+  font-size: 12px;
+  letter-spacing: 0.06em;
+}
+
 .candidate {
   display: flex;
   flex-direction: column;

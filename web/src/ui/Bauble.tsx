@@ -46,7 +46,7 @@ export function Bauble({ person, size, cap = true, halo = false, className = '',
         {showImage ? (
           <img src={person.avatar!} alt="" draggable={false} onError={() => setBroken(person.avatar)} />
         ) : (
-          <span className="bauble-mono" style={{ background: tone }} data-long={text.length > 1 ? '' : undefined}>
+          <span className="bauble-mono" style={{ background: tone }} data-long={text.length > 1 ? '' : undefined} aria-hidden="true">
             {text}
           </span>
         )}

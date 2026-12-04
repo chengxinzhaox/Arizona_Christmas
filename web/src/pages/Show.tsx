@@ -100,6 +100,8 @@ function Vote({ vote, refresh }: { vote: NonNullable<NonNullable<ClientState['aw
   const [sending, setSending] = useState(false);
   const award = AWARDS[vote.award];
   const voted = vote.myVote === null ? null : (vote.candidates.find((person) => person.id === vote.myVote) ?? null);
+  // A long ballot goes four across, so finding someone takes less scrolling.
+  const dense = vote.candidates.length > 20;
 
   const cast = async () => {
     if (!choice || sending) return;
@@ -130,7 +132,12 @@ function Vote({ vote, refresh }: { vote: NonNullable<NonNullable<ClientState['aw
         </div>
       ) : (
         <>
-          <div className="ballot rise" style={{ '--i': 2 } as CSSProperties} data-chosen={choice ? '' : undefined}>
+          <div
+            className="ballot rise"
+            style={{ '--i': 2 } as CSSProperties}
+            data-chosen={choice ? '' : undefined}
+            data-dense={dense || undefined}
+          >
             {vote.candidates.map((person) => (
               <button
                 key={person.id}
@@ -138,7 +145,7 @@ function Vote({ vote, refresh }: { vote: NonNullable<NonNullable<ClientState['aw
                 aria-pressed={choice?.id === person.id}
                 onClick={() => setChoice(choice?.id === person.id ? null : person)}
               >
-                <Bauble person={person} size="64px" cap={false} />
+                <Bauble person={person} size={dense ? '54px' : '64px'} cap={false} />
                 <span>{person.name}</span>
               </button>
             ))}

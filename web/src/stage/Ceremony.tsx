@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { placeNames, ringLayout } from '../../../shared/ring-layout.ts';
 import type { Person, StageState } from '../../../shared/types.ts';
 import { photoUrl } from '../lib/api.ts';
 import { seeded } from '../lib/random.ts';
@@ -7,8 +8,6 @@ import { Star, Wings, WreathArt } from '../ui/ornaments.tsx';
 import { PhotoShow } from './PhotoShow.tsx';
 import type { StageApi } from './Stage.tsx';
 
-/** Radius of the ring of people, in stage units. */
-const RADIUS = 36;
 /** How long the light skips around before settling on who is next. */
 const PICK_MS = 2100;
 const SPIN_LEAD_MS = 900;
@@ -30,12 +29,12 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
   const { index, step, stepAt, seed, person, angelId, guessId } = ceremony;
 
   const slotOf = useMemo(() => new Map(people.map((member, slot) => [member.id, slot])), [people]);
-  // Ornaments take a little over half of their share of the ring, so the wreath shows between them.
-  const size = Math.max(4.4, Math.min(9, ((2 * Math.PI * RADIUS) / Math.max(count, 1)) * 0.54));
+  const { radius, size } = ringLayout(count);
   const position = (slot: number) => {
     const angle = ((-90 + (360 / count) * slot) * Math.PI) / 180;
-    return { x: Math.cos(angle) * RADIUS, y: Math.sin(angle) * RADIUS };
+    return { x: Math.cos(angle) * radius, y: Math.sin(angle) * radius };
   };
+  const names = useMemo(() => placeNames(people.map((member) => member.name), radius, size), [people, radius, size]);
 
   const [picked, setPicked] = useState(true);
   const [reveal, setReveal] = useState<Reveal>('waiting');
@@ -181,19 +180,21 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
       <div
         className="ring"
         ref={ring}
-        style={{ '--s': `calc(var(--u) * ${size})`, '--seat': `calc(var(--u) * ${size})` } as CSSProperties}
+        style={{ '--s': `calc(var(--u) * ${size})`, '--seat': `calc(var(--u) * ${size})`, '--ring': radius } as CSSProperties}
       >
         <WreathArt className="ring-art" radius={400} seed={7} leaves={Math.max(190, count * 14)} berries={11} />
 
         {index >= count && ceremony.chain && <Constellation chain={ceremony.chain} slotOf={slotOf} position={position} />}
 
-        <div className="comet" ref={comet} style={{ '--orbit': `calc(var(--u) * ${RADIUS + size / 2 + 1.5})` } as CSSProperties}>
+        {/* The light travels just inside the ring, leaving the names outside it undisturbed. */}
+        <div className="comet" ref={comet} style={{ '--orbit': `calc(var(--u) * ${radius - size / 2 - 1.6})` } as CSSProperties}>
           <span className="comet-tail" />
           <span className="comet-head" />
         </div>
 
         {people.map((member, slot) => {
           const home = position(slot);
+          const name = names[slot]!;
           const at = pose(member);
           const big = at === 'center' ? 21 : 17;
           const place =
@@ -201,7 +202,11 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
               ? { x: home.x, y: home.y, k: 1 }
               : { x: at === 'left' ? -12.5 : at === 'right' ? 12.5 : 0, y: at === 'center' ? -5 : -4, k: big / size };
           return (
-            <div key={member.id} className={`seat ${at === 'ring' ? '' : 'is-empty'}`} style={{ '--x': home.x, '--y': home.y } as CSSProperties}>
+            <div
+              key={member.id}
+              className={`seat ${at === 'ring' ? '' : 'is-empty'}`}
+              style={{ '--x': home.x, '--y': home.y, '--cx': name.cos, '--sy': name.sin, '--reach': name.reach } as CSSProperties}
+            >
               <span className="seat-ghost" />
               <div
                 className={[
@@ -226,7 +231,13 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                 >
                   <Bauble person={member} size="var(--seat)" halo={halos.has(member.id)} cap={false} />
                 </button>
-                <span className="slot-name">{member.name}</span>
+                <span
+                  className="slot-name"
+                  data-cut={name.max === null ? undefined : ''}
+                  style={name.max === null ? undefined : ({ '--max': name.max } as CSSProperties)}
+                >
+                  {member.name}
+                </span>
                 {mode === 'found' && member.id === angelId && <Sparkles seed={seed} />}
               </div>
             </div>
