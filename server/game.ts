@@ -81,8 +81,6 @@ interface EventState {
     seed: number;
     /** Photo currently shown during the photos step. */
     photo: number;
-    /** person id -> the angel they guessed. */
-    guesses: Record<string, number>;
   };
   awards: {
     scene: AwardsScene;
@@ -100,7 +98,7 @@ function initialState(): EventState {
   return {
     phase: 'lobby',
     ring: [],
-    ceremony: { order: [], index: -1, step: 'call', stepAt: 0, seed: 0, photo: 0, guesses: {} },
+    ceremony: { order: [], index: -1, step: 'call', stepAt: 0, seed: 0, photo: 0 },
     awards: { scene: 'paparazzi', sceneAt: 0, seed: 0, sequences: {} },
   };
 }
@@ -164,6 +162,9 @@ export class Game {
       ceremony: { ...base.ceremony, ...saved?.ceremony },
       awards: { ...base.awards, ...saved?.awards },
     };
+    // An earlier release recorded each person's guess on the big screen. Guesses are now simply
+    // said out loud in the room, so whatever was recorded is not carried forward.
+    delete (this.state.ceremony as { guesses?: unknown }).guesses;
   }
 
   get phase(): Phase {
@@ -414,24 +415,6 @@ export class Game {
     this.commit();
   }
 
-  /** Records who the person on stage believes their angel is. */
-  setGuess(guessId: number | null): void {
-    const personId = this.currentPersonId();
-    if (this.state.phase !== 'ceremony' || personId === null || this.state.ceremony.step !== 'call') {
-      throw new GameError('NOT_GUESSING', '现在不是猜测环节');
-    }
-    const guesses = this.state.ceremony.guesses;
-    if (guessId === null) {
-      delete guesses[String(personId)];
-    } else {
-      if (guessId === personId || !this.isParticipant(guessId)) {
-        throw new GameError('INVALID_GUESS', '不能选这位成员');
-      }
-      guesses[String(personId)] = guessId;
-    }
-    this.commit();
-  }
-
   private position(personId: number): number {
     return this.state.ceremony.order.indexOf(personId);
   }
@@ -668,7 +651,7 @@ export class Game {
   }
 
   private stageCeremony(): StageCeremony {
-    const { order, index, step, stepAt, seed, guesses } = this.state.ceremony;
+    const { order, index, step, stepAt, seed } = this.state.ceremony;
     const total = order.length;
     const personId = this.currentPersonId();
     const done = order.slice(0, Math.max(0, Math.min(index, total)));
@@ -690,14 +673,12 @@ export class Game {
       stepAt,
       seed,
       person: personId === null ? null : this.personById(personId),
-      guessId: personId === null ? null : (guesses[String(personId)] ?? null),
       angelId: revealing ? this.angelOf(personId) : null,
       photos: revealing ? this.photoRows(personId).map((row) => this.photoInfo(row)) : [],
       photoIndex: this.state.ceremony.photo,
       doneIds: done,
       haloIds: done.map((id) => this.angelOf(id)!),
       chain,
-      correctGuesses: done.filter((id) => guesses[String(id)] === this.angelOf(id)).length,
     };
   }
 

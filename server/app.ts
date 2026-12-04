@@ -381,10 +381,6 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
       case 'scene':
         target.gotoAwards(body.scene as AwardsScene);
         break;
-      case 'guess':
-        if (body.guessId !== null && !Number.isInteger(body.guessId)) fail('INVALID_GUESS', '不能选这位成员');
-        target.setGuess(body.guessId as number | null);
-        break;
       default:
         fail('INVALID_REQUEST', '未知的操作');
     }

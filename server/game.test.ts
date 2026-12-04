@@ -342,14 +342,18 @@ test('the same key pages through a person’s photos before moving on', () => {
 });
 
 test('state written by an earlier release still loads', () => {
-  const { game, db } = setup(PEOPLE);
+  const { game, db, users, angelOf } = setup(PEOPLE);
   game.match();
   game.setPhase('ceremony');
   game.next();
-  // Drop a field that a newer release added, as an older release would have saved it.
-  const saved = JSON.parse((db.prepare("SELECT value FROM kv WHERE key = 'event'").get() as { value: string }).value);
+  const stored = () => JSON.parse((db.prepare("SELECT value FROM kv WHERE key = 'event'").get() as { value: string }).value);
+  const saved = stored();
+  const onStage: number = saved.ceremony.order[0];
+  // As an older release would have saved it: without the fields that came later ...
   delete saved.ceremony.photo;
   delete saved.awards;
+  // ... and with one that has since been retired: guesses used to be recorded on the big screen.
+  saved.ceremony.guesses = { [String(onStage)]: users().find((user) => user.id !== onStage)!.id };
   db.prepare("UPDATE kv SET value = ? WHERE key = 'event'").run(JSON.stringify(saved));
   const reopened = new Game({
     db,
@@ -361,25 +365,18 @@ test('state written by an earlier release still loads', () => {
     onChange: () => {},
     version: () => 0,
   });
-  assert.equal(reopened.stageState().ceremony!.photoIndex, 0);
+  const resumed = reopened.stageState().ceremony!;
+  assert.equal(resumed.photoIndex, 0);
+  assert.equal(resumed.person!.id, onStage, 'the show resumes where it was');
+  assert.deepEqual([resumed.index, resumed.step, resumed.angelId], [0, 'call', null]);
+  // The guess is said out loud in the room: the screen carries none, before or after the reveal.
+  reopened.next();
+  const revealed = reopened.stageState().ceremony!;
+  assert.equal(revealed.angelId, angelOf(onStage), 'the reveal still shows the true angel');
+  for (const state of [resumed, revealed]) assert.doesNotMatch(JSON.stringify(state), /guess/i);
+  assert.equal(stored().ceremony.guesses, undefined, 'what an earlier release recorded is not kept');
   reopened.gotoAwards('paparazzi');
   assert.equal(reopened.stageState().awards!.scene, 'paparazzi');
-});
-
-test('guesses are recorded only while the person is guessing', () => {
-  const { game, users, angelOf } = setup(PEOPLE);
-  game.match();
-  game.setPhase('ceremony');
-  assert.equal(code(() => game.setGuess(users()[1]!.id)), 'NOT_GUESSING');
-  game.next();
-  const person = game.stageState().ceremony!.person!;
-  assert.equal(code(() => game.setGuess(person.id)), 'INVALID_GUESS');
-  game.setGuess(angelOf(person.id));
-  assert.equal(game.stageState().ceremony!.guessId, angelOf(person.id));
-  game.next();
-  assert.equal(code(() => game.setGuess(null)), 'NOT_GUESSING');
-  game.next();
-  assert.equal(game.stageState().ceremony!.correctGuesses, 1);
 });
 
 test('voting: one ballot each, never for yourself, tallies hidden until the count', () => {

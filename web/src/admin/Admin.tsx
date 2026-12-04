@@ -106,7 +106,7 @@ export default function Admin() {
     ceremony.index < 0 || ceremony.index >= ceremony.total
       ? ''
       : ceremony.step === 'call'
-        ? '等待猜测'
+        ? '上台猜测'
         : ceremony.step === 'reveal'
           ? '花环揭晓'
           : '展示照片';
@@ -298,7 +298,7 @@ export default function Admin() {
               onClick={() =>
                 setAsk({
                   title: '从头开始揭晓？',
-                  body: '揭晓进度和猜测记录会清空，上台顺序重新随机。',
+                  body: '揭晓进度会清空，上台顺序重新随机。',
                   confirm: '重新开始',
                   danger: true,
                   run: () => post('/api/admin/show', { action: 'restart' }),

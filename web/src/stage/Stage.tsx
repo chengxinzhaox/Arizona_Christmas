@@ -18,7 +18,6 @@ const REHEARSAL_SIZES = [14, 24, 36, 48];
 export interface StageApi {
   /** Server time in milliseconds, so animations line up with when a step actually began. */
   clock: () => number;
-  act: (action: 'next' | 'prev' | 'guess' | 'restart', extra?: Record<string, unknown>) => void;
 }
 
 /** The big screen. One key drives the whole show; everything else follows the server. */
@@ -33,14 +32,15 @@ export default function Stage() {
 
   const busy = useRef(false);
   const lastAct = useRef(0);
-  const act = useCallback<StageApi['act']>(
-    (action, extra) => {
+  // The show is only ever moved one step forwards or backwards.
+  const act = useCallback(
+    (action: 'next' | 'prev') => {
       const now = performance.now();
       // One step per press: ignore a second trigger while the first is still on its way.
       if (busy.current || now - lastAct.current < 220) return;
       busy.current = true;
       lastAct.current = now;
-      post(withMode('/api/admin/show'), { action, ...extra })
+      post(withMode('/api/admin/show'), { action })
         .then(refresh)
         .catch((failure) => toast(messageOf(failure)))
         .finally(() => {
@@ -50,7 +50,7 @@ export default function Stage() {
     [refresh, toast],
   );
 
-  const api = useMemo<StageApi>(() => ({ clock: () => Date.now() + offsetRef.current, act }), [act]);
+  const api = useMemo<StageApi>(() => ({ clock: () => Date.now() + offsetRef.current }), []);
 
   // Controls appear with the pointer and slip away again.
   const [controls, setControls] = useState(false);

@@ -315,6 +315,46 @@ test('the host can rehearse at the size of the real team; nobody else can', asyn
   }
 });
 
+test('the show moves one step at a time and takes no other input', async () => {
+  const host = fakeFeishu({ profile: { open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' } });
+  const { app, close } = setup({ feishu: host });
+  try {
+    const { authorize, cookie } = await begin(app);
+    const callback = await app.request(`${ORIGIN}/api/auth/callback?code=abc&state=${authorize.searchParams.get('state')}`, {
+      headers: { Cookie: cookie },
+    });
+    const session = cookieOf(callback, 'xmas_sid')!;
+    const show = (body: unknown) =>
+      app.request(`${ORIGIN}/api/admin/show?demo=1`, {
+        method: 'POST',
+        headers: { Cookie: session, 'Content-Type': 'application/json', 'X-Xmas': '1', Origin: ORIGIN },
+        body: JSON.stringify(body),
+      });
+    const ceremony = async () => (await json(await app.request(`${ORIGIN}/api/stage?demo=1`, { headers: { Cookie: session } }))).ceremony;
+
+    assert.equal((await show({ action: 'next' })).status, 200);
+    const called = await ceremony();
+    assert.deepEqual([called.index, called.step, called.angelId], [0, 'call', null], 'someone is called; their angel is not sent yet');
+
+    // A guess is said out loud in the room. The screen has no way to take one, or anything else.
+    for (const body of [{ action: 'guess', guessId: called.person.id + 1 }, { action: 'guess', guessId: null }, { action: 'reveal' }, {}]) {
+      const refused = await show(body);
+      assert.equal(refused.status, 400, JSON.stringify(body));
+      assert.equal((await json(refused)).error.code, 'INVALID_REQUEST');
+    }
+    assert.deepEqual(await ceremony(), called, 'a refused request changes nothing');
+
+    assert.equal((await show({ action: 'next' })).status, 200);
+    const revealed = await ceremony();
+    assert.deepEqual([revealed.index, revealed.step], [0, 'reveal']);
+    assert.ok(Number.isInteger(revealed.angelId) && revealed.angelId !== called.person.id, 'the next step is the answer');
+    assert.equal((await show({ action: 'prev' })).status, 200);
+    assert.deepEqual([(await ceremony()).step, (await ceremony()).angelId], ['call', null]);
+  } finally {
+    close();
+  }
+});
+
 test('the control room and the big screen are served to the host alone', async () => {
   // One site, three accounts: the host, an ordinary member, and a namesake of the host.
   const who: { profile?: Record<string, unknown> } = {};

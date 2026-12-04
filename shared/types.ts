@@ -3,7 +3,10 @@
 /** lobby 集结 → mission 守护与合影 → ceremony 会议模式揭晓 → awards 颁奖 */
 export type Phase = 'lobby' | 'mission' | 'ceremony' | 'awards';
 
-/** One person's turn on stage: called up, angel revealed by the wreath, then the photos. */
+/**
+ * One person's turn on stage: called up (they guess out loud, in the room), their angel revealed
+ * by the wreath, then the photos.
+ */
 export type CeremonyStep = 'call' | 'reveal' | 'photos';
 
 export type AwardKey = 'useless' | 'surprise';
@@ -84,7 +87,6 @@ export interface StageCeremony {
   stepAt: number;
   seed: number;
   person: Person | null;
-  guessId: number | null;
   /** Only sent once the reveal has been triggered. */
   angelId: number | null;
   photos: PhotoInfo[];
@@ -96,7 +98,6 @@ export interface StageCeremony {
   haloIds: number[];
   /** Finale only: everyone in guardianship order, each guarding the next. */
   chain: number[] | null;
-  correctGuesses: number;
 }
 
 export interface StageAwards {
