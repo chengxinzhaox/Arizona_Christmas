@@ -6,7 +6,7 @@ import { getConnInfo } from '@hono/node-server/conninfo';
 import type { AwardKey, AwardsScene, Phase } from '../shared/types.ts';
 import { Auth, AuthError, randomToken, safeEqual } from './auth.ts';
 import type { Config } from './config.ts';
-import type { Demo } from './demo.ts';
+import { DEMO_MAX_PEOPLE, DEMO_MIN_PEOPLE, type Demo } from './demo.ts';
 import { Game, GameError, type PhotoKind, type UserRow } from './game.ts';
 import type { Hub } from './hub.ts';
 import { inspectImage } from './image.ts';
@@ -391,9 +391,18 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
     return c.json({ ok: true });
   });
 
-  app.post('/api/admin/demo/reset', (c) => {
+  app.post('/api/admin/demo/reset', async (c) => {
     requireAdmin(c);
-    demo.reset();
+    const { people } = await json(c);
+    if (people === undefined) {
+      demo.reset();
+    } else {
+      // The rehearsal can be held at the size of the real team.
+      if (!Number.isInteger(people) || (people as number) < DEMO_MIN_PEOPLE || (people as number) > DEMO_MAX_PEOPLE) {
+        fail('INVALID_REQUEST', `彩排人数需要在 ${DEMO_MIN_PEOPLE} 到 ${DEMO_MAX_PEOPLE} 之间`);
+      }
+      demo.reset(people as number);
+    }
     hub.bump();
     return c.json({ ok: true });
   });

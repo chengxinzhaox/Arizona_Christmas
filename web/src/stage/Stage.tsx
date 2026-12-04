@@ -12,6 +12,9 @@ import { CeremonyStage } from './Ceremony.tsx';
 import { Crossfade } from './Crossfade.tsx';
 import { JoinTag } from './JoinTag.tsx';
 
+/** Team sizes a rehearsal can be switched between. */
+const REHEARSAL_SIZES = [14, 24, 36, 48];
+
 export interface StageApi {
   /** Server time in milliseconds, so animations line up with when a step actually began. */
   clock: () => number;
@@ -133,14 +136,27 @@ export default function Stage() {
           </svg>
         </button>
         {stage.demo && (
-          <button
-            className="stage-text"
-            onClick={() => {
-              post('/api/admin/demo/reset').then(refresh).catch((failure) => toast(messageOf(failure)));
-            }}
-          >
-            重新开始
-          </button>
+          <>
+            {/* Rehearse at the size of the real team: each press moves to the next size and starts over. */}
+            <button
+              className="stage-text"
+              aria-label={`彩排人数 ${stage.people.length}，点击切换`}
+              onClick={() => {
+                const next = REHEARSAL_SIZES.find((size) => size > stage.people.length) ?? REHEARSAL_SIZES[0];
+                post('/api/admin/demo/reset', { people: next }).then(refresh).catch((failure) => toast(messageOf(failure)));
+              }}
+            >
+              {stage.people.length} 人
+            </button>
+            <button
+              className="stage-text"
+              onClick={() => {
+                post('/api/admin/demo/reset').then(refresh).catch((failure) => toast(messageOf(failure)));
+              }}
+            >
+              重新开始
+            </button>
+          </>
         )}
         {!rehearsal && (
           <a className="stage-text" href="/admin">

@@ -267,6 +267,47 @@ test('requests from other origins cannot act for a signed-in member', async () =
   }
 });
 
+test('the host can rehearse at the size of the real team; nobody else can', async () => {
+  const host = fakeFeishu({ profile: { open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' } });
+  const { app, close } = setup({ feishu: host });
+  try {
+    const { authorize, cookie } = await begin(app);
+    const callback = await app.request(`${ORIGIN}/api/auth/callback?code=abc&state=${authorize.searchParams.get('state')}`, {
+      headers: { Cookie: cookie },
+    });
+    const session = cookieOf(callback, 'xmas_sid')!;
+    const reset = (body: unknown, headers: Record<string, string> = { Cookie: session }) =>
+      app.request(`${ORIGIN}/api/admin/demo/reset`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Xmas': '1', Origin: ORIGIN, ...headers },
+        body: JSON.stringify(body),
+      });
+    const rehearsal = async () => json(await app.request(`${ORIGIN}/api/stage?demo=1`, { headers: { Cookie: session } }));
+
+    assert.equal((await rehearsal()).people.length, 14);
+    assert.equal((await reset({ people: 36 })).status, 200);
+    const large = await rehearsal();
+    assert.equal(large.people.length, 36);
+    assert.equal(large.demo, true);
+    assert.equal(large.phase, 'ceremony');
+    // Starting over keeps the chosen size.
+    assert.equal((await reset({})).status, 200);
+    assert.equal((await rehearsal()).people.length, 36);
+    for (const people of [2, 61, 36.5, '36', null]) {
+      assert.equal((await reset({ people })).status, 400, `people=${JSON.stringify(people)}`);
+    }
+    assert.equal((await rehearsal()).people.length, 36, 'a refused request changes nothing');
+    assert.equal((await reset({ people: 20 }, {})).status, 401, 'signed out');
+    // The real event is a separate world: nobody has been matched there.
+    const real = await json(await app.request(`${ORIGIN}/api/stage`, { headers: { Cookie: session } }));
+    assert.equal(real.phase, 'lobby');
+    assert.equal(real.demo, false);
+    assert.equal(real.people.length, 1);
+  } finally {
+    close();
+  }
+});
+
 test('other host names are sent to the one public address', async () => {
   const { app, close } = setup();
   try {

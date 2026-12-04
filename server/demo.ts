@@ -9,6 +9,28 @@ const NAMES = [
   '江晚晴', '叶书禾', '秦朗', '温以宁', '陆景行', '宋时雨', '何川',
 ];
 
+/** Rehearsals can be held at the size of the real team. */
+export const DEMO_MIN_PEOPLE = 3;
+export const DEMO_MAX_PEOPLE = 60;
+const DEMO_DEFAULT_PEOPLE = NAMES.length;
+
+const SURNAMES = ['方', '夏', '白', '孟', '唐', '黎', '乔', '郁', '韩', '贺', '程', '罗', '云', '艾', '关', '章', '丁', '史', '汪', '庄'];
+const GIVEN = [
+  '可', '至', '露', '冬', '棠', '明', '安', '青', '松', '兰山', '心', '辑', '天明', '小米', '一帆',
+  '北海', '仪', '强', '淼', '颜', '念', '初', '言', '禾', '舟', '晚', '星', '屿', '遥', '砚',
+];
+
+/** Made-up names for a rehearsal of the given size; the same size always gives the same people. */
+function demoNames(count: number): string[] {
+  const names = NAMES.slice(0, count);
+  for (let index = 0; names.length < count; index += 1) {
+    // Stepping through the two lists at different paces keeps every combination distinct.
+    const name = SURNAMES[index % SURNAMES.length]! + GIVEN[(index * 7) % GIVEN.length]!;
+    if (!names.includes(name)) names.push(name);
+  }
+  return names;
+}
+
 const PALETTES: [string, string, string][] = [
   ['#2b1d1a', '#8a4b2c', '#f2c178'],
   ['#14232b', '#2f5d62', '#e9d8a6'],
@@ -63,20 +85,26 @@ export class Demo {
   private timer: NodeJS.Timeout | null = null;
   private random: RandomInt = seededRandomInt(1225);
   private options: { joinUrl: string; onChange: () => void; version: () => number };
+  private people = DEMO_DEFAULT_PEOPLE;
 
   constructor(options: { joinUrl: string; onChange: () => void; version: () => number }) {
     this.options = options;
     this.reset();
   }
 
-  reset(): void {
+  /** Starts the rehearsal over, optionally with a different number of made-up people. */
+  reset(people: number = this.people): void {
+    if (!Number.isInteger(people) || people < DEMO_MIN_PEOPLE || people > DEMO_MAX_PEOPLE) {
+      throw new RangeError(`A rehearsal needs between ${DEMO_MIN_PEOPLE} and ${DEMO_MAX_PEOPLE} people`);
+    }
+    this.people = people;
     this.stopVoting();
     this.db?.close();
     this.db = openDatabase(':memory:');
     this.random = seededRandomInt(1225 + Math.floor(Math.random() * 1e6));
     const now = Date.now();
     const insert = this.db.prepare('INSERT INTO users(open_id, name, created_at, last_seen_at) VALUES(?, ?, ?, ?)');
-    NAMES.forEach((name, index) => insert.run(`demo:${index}`, name, now + index, now));
+    demoNames(people).forEach((name, index) => insert.run(`demo:${index}`, name, now + index, now));
     this.users = this.db.prepare('SELECT * FROM users ORDER BY id').all() as unknown as UserRow[];
 
     this.game = new Game({
@@ -119,8 +147,8 @@ export class Demo {
     const award: AwardKey | null = scene === 'vote-useless' ? 'useless' : scene === 'vote-surprise' ? 'surprise' : null;
     this.stopVoting();
     if (!award) return;
-    // A few favourites make for a closer count.
-    const favourites = [this.users[1]!, this.users[4]!, this.users[4]!, this.users[8]!, this.users[8]!, this.users[11]!];
+    // A few favourites make for a closer count (wrapping round when the rehearsal is very small).
+    const favourites = [1, 4, 4, 8, 8, 11].map((index) => this.users[index % this.users.length]!);
     const cast = () => {
       const voted = new Set(this.game.stageState().awards?.vote?.votedIds ?? []);
       const voter = this.users.find((user) => !voted.has(user.id));
