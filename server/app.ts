@@ -78,7 +78,14 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   const uploadLimit = createLimiter(60, 60_000);
   const actionLimit = createLimiter(240, 60_000);
 
-  const clientIp = (c: Ctx): string => getConnInfo(c).remote.address ?? 'unknown';
+  // Only used to key the sign-in rate limit; it must never be the reason a request fails.
+  const clientIp = (c: Ctx): string => {
+    try {
+      return getConnInfo(c).remote.address ?? 'unknown';
+    } catch {
+      return 'unknown';
+    }
+  };
 
   const requireUser = (c: Ctx): UserRow => c.get('user') ?? fail('UNAUTHENTICATED', '请先登录', 401);
   const requireAdmin = (c: Ctx): UserRow => {

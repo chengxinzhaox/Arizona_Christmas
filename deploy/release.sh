@@ -28,7 +28,8 @@ node -e "const m=require('./dist/release.json'); if (m.dirty || !m.commit) { con
 
 echo "== package =="
 TASK_PACKAGE=$(mktemp -d /tmp/arizona-christmas-deploy.XXXXXX)
-COPYFILE_DISABLE=1 tar -czf "$TASK_PACKAGE/release.tar.gz" -C dist .
+# Plain archive: no macOS extended attributes or resource forks.
+COPYFILE_DISABLE=1 tar --no-xattrs --no-mac-metadata -czf "$TASK_PACKAGE/release.tar.gz" -C dist .
 (cd "$TASK_PACKAGE" && shasum -a 256 release.tar.gz > release.sha256)
 cat "$TASK_PACKAGE/release.sha256"
 

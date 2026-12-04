@@ -62,11 +62,15 @@ export class Auth {
   private config: Config;
   private avatarDir: string;
   private onChange: () => void;
+  private fetch: typeof fetch;
 
-  constructor(db: Db, config: Config, onChange: () => void) {
+  /** `request` exists so tests can stand in for Feishu; the endpoints themselves stay fixed. */
+  constructor(db: Db, config: Config, onChange: () => void, request: typeof fetch = fetch) {
     this.db = db;
     this.config = config;
     this.onChange = onChange;
+    // Called as a plain function, never as a method of this object.
+    this.fetch = (input, init) => request(input, init);
     this.avatarDir = path.join(config.dataDir, 'avatars');
     mkdirSync(this.avatarDir, { recursive: true, mode: 0o700 });
   }
@@ -137,7 +141,7 @@ export class Auth {
 
   private async cacheAvatar(userId: number, url: string): Promise<void> {
     try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(10_000) });
+      const response = await this.fetch(url, { signal: AbortSignal.timeout(10_000) });
       const mime = (response.headers.get('content-type') ?? '').split(';')[0]!.trim().toLowerCase();
       if (!response.ok || !/^image\/(jpeg|png|webp|gif)$/.test(mime)) return;
       if (new URL(response.url).protocol !== 'https:') return;
@@ -187,7 +191,7 @@ export class Auth {
     let token: any;
     let profile: any;
     try {
-      const tokenResponse = await fetch(endpoints.token, {
+      const tokenResponse = await this.fetch(endpoints.token, {
         method: 'POST',
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
@@ -213,7 +217,7 @@ export class Auth {
         );
         throw new AuthError('FEISHU_REJECTED', '飞书登录未完成');
       }
-      const profileResponse = await fetch(endpoints.userInfo, {
+      const profileResponse = await this.fetch(endpoints.userInfo, {
         redirect: 'error',
         signal: AbortSignal.timeout(15_000),
         headers: { Authorization: `Bearer ${token.access_token}` },

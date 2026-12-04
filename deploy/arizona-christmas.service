@@ -10,8 +10,10 @@ ExecStart=/bin/bash /data00/home/zhaochengxin/apps/arizona-christmas/current/sta
 Restart=on-failure
 RestartSec=3
 UMask=0077
-StandardOutput=journal
-StandardError=journal
+# This account cannot read the journal on the dev box, so the service keeps its own log file.
+# The server logs start-up, shutdown and failures only; never request bodies, tokens or secrets.
+StandardOutput=append:/data00/home/zhaochengxin/apps/arizona-christmas/shared/logs/server.log
+StandardError=inherit
 
 [Install]
 WantedBy=default.target
