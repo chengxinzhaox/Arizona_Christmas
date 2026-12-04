@@ -745,10 +745,12 @@
   font-size: calc(var(--u) * 4.6);
 }
 
+/* Stamped on the corner of the person who guessed. */
 .heart-stamp {
   position: absolute;
-  left: calc(50% + var(--u) * 19);
-  top: calc(var(--u) * -17);
+  left: calc(50% - var(--u) * 26.4);
+  top: calc(var(--u) * -14.4);
+  z-index: 2;
   padding: calc(var(--u) * 0.5) calc(var(--u) * 1) calc(var(--u) * 0.5) calc(var(--u) * 1.5);
   border: calc(var(--u) * 0.22) solid var(--berry-hi);
   border-radius: calc(var(--u) * 0.7);
@@ -757,8 +759,8 @@
   letter-spacing: 0.3em;
   white-space: nowrap;
   color: var(--berry-hi);
-  background: rgba(8, 23, 17, 0.5);
-  rotate: 11deg;
+  background: rgba(8, 23, 17, 0.72);
+  rotate: -12deg;
   animation: stamp 0.55s var(--ease-spring) 1.9s both;
 }
 
