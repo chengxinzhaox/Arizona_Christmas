@@ -1,5 +1,6 @@
 // End-to-end check of a running server over plain HTTP, the way browsers use it.
-// Needs a throwaway instance started with DEV_LOGIN=1 and ADMIN_IDS=dev:主持人 on a fresh data directory:
+// Needs a throwaway instance of the built server (it serves the pages too), started with DEV_LOGIN=1
+// and ADMIN_IDS=dev:主持人 on a fresh data directory:
 //
 //   node scripts/smoke.mjs http://127.0.0.1:4199
 //
@@ -92,6 +93,22 @@ same((await call(members[0].cookie, 'GET', '/api/admin/state')).status, 403, 'me
 same((await call(members[0].cookie, 'GET', '/api/stage')).status, 403, 'members cannot open the big screen');
 same((await call(members[0].cookie, 'POST', '/api/admin/match', { json: {} })).status, 403, 'members cannot match');
 same((await call(null, 'GET', '/api/state', { headers: { Cookie: 'xmas_sid=forged' } })).body.me, null, 'a forged session is anonymous');
+
+// ---- the host's pages -------------------------------------------------------------------
+step('the control room and the big screen are the host\'s alone');
+for (const route of ['/admin', '/admin/', '/stage', '/stage?demo=1']) {
+  for (const member of members) {
+    const refused = await call(member.cookie, 'GET', route);
+    same([refused.status, refused.headers.get('location'), refused.body.length], [302, '/', 0], `${member.name} asking for ${route} is sent home with nothing`);
+  }
+  const served = await call(host.cookie, 'GET', route);
+  same(served.status, 200, `the host is served ${route}`);
+  ok((served.headers.get('content-type') ?? '').startsWith('text/html'), `${route} is the page itself`);
+  same(served.headers.get('cache-control'), 'no-store', 'an answer that depends on who asks is never stored');
+  // Not signed in: the page offers sign-in and nothing else; its data was shown above to need a session.
+  same((await call(null, 'GET', route)).status, 200, `${route} without a session offers sign-in`);
+}
+same((await call(members[0].cookie, 'GET', '/')).status, 200, 'the rest of the site stays open to members');
 
 // ---- live updates -----------------------------------------------------------------------
 step('live update stream');

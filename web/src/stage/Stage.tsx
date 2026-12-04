@@ -87,12 +87,21 @@ export default function Stage() {
     };
   }, [act, toggleFullscreen]);
 
+  // The big screen is the host's alone. The server already turns other members away before serving
+  // it; should a member end up here anyway (or stop being the host), they are sent home at once.
+  const denied = error?.status === 403;
+  useEffect(() => {
+    if (denied) location.replace('/');
+  }, [denied]);
+
+  if (denied) return null;
+
   if (!stage) {
     return (
       <div className="stage stage-message">
         {error ? (
           <>
-            <p>{error.status === 401 ? '请先登录' : error.status === 403 ? '大屏需要管理员账号' : '连接不上服务器'}</p>
+            <p>{error.status === 401 ? '请先登录' : '连接不上服务器'}</p>
             <a className="btn btn-line" href={error.status === 401 ? `/api/auth/login?next=${encodeURIComponent(location.pathname + location.search)}` : '/'}>
               {error.status === 401 ? '飞书登录' : '返回'}
             </a>

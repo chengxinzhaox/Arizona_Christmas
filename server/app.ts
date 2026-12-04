@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { streamSSE } from 'hono/streaming';
 import { getConnInfo } from '@hono/node-server/conninfo';
+import { isHostPage } from '../shared/routes.ts';
 import type { AwardKey, AwardsScene, Phase } from '../shared/types.ts';
 import { Auth, AuthError, randomToken, safeEqual } from './auth.ts';
 import type { Config } from './config.ts';
@@ -451,11 +452,26 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   // ---- front end ---------------------------------------------------------------
 
   app.get('*', (c) => {
+    const url = new URL(c.req.url);
     // One address for everyone: sessions and the Feishu callback are bound to it.
     const host = c.req.header('host');
     if (config.production && host && host !== canonicalHost) {
-      const url = new URL(c.req.url);
       return c.redirect(`${config.publicBaseUrl}${url.pathname}${url.search}`, 302);
+    }
+    // The control room and the big screen belong to the host alone. A signed-in member who is not
+    // the host is sent home before either page is served; someone not yet signed in gets the page's
+    // sign-in prompt, so the host can open it directly on a new device. The data behind these
+    // pages is guarded separately, on every request, by requireAdmin.
+    if (isHostPage(url.pathname)) {
+      const user = auth.sessionUser(getCookie(c, SESSION_COOKIE));
+      if (user && !auth.isAdmin(user)) {
+        c.header('Cache-Control', 'no-store');
+        return c.redirect('/', 302);
+      }
+      const page = serveWeb?.(c.req.raw);
+      // What this address answers depends on who is asking: never reuse a stored copy.
+      page?.headers.set('Cache-Control', 'no-store');
+      return page ?? c.text('Not found', 404);
     }
     return serveWeb?.(c.req.raw) ?? c.text('Not found', 404);
   });

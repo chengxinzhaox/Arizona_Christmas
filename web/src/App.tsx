@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react';
+import { pageOf } from '../../shared/routes.ts';
 import { Home } from './pages/Home.tsx';
 import { ToastProvider } from './ui/feedback.tsx';
 import { Snow } from './ui/Snow.tsx';
@@ -8,8 +9,7 @@ const Stage = lazy(() => import('./stage/Stage.tsx'));
 const Admin = lazy(() => import('./admin/Admin.tsx'));
 
 export function App() {
-  const path = location.pathname.replace(/\/+$/, '');
-  const page = path === '/stage' ? 'stage' : path === '/admin' ? 'admin' : 'home';
+  const page = pageOf(location.pathname);
   return (
     <ToastProvider>
       <div className="backdrop" />

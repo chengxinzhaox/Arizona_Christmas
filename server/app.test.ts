@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -45,11 +45,18 @@ function fakeFeishu(overrides: { token?: () => Response; profile?: Record<string
   return { calls, request };
 }
 
+/** What the built front end is to the server: one page that every address without a file falls back to. */
+const SHELL = '<!doctype html><title>Arizona Christmas</title><div id="root"></div>';
+
 function setup(options: { env?: Record<string, string>; feishu?: ReturnType<typeof fakeFeishu> } = {}) {
   const dataDir = mkdtempSync(path.join(tmpdir(), 'xmas-app-test-'));
+  const webDir = path.join(dataDir, 'web');
+  mkdirSync(webDir);
+  writeFileSync(path.join(webDir, 'index.html'), SHELL);
   const config = loadConfig({
     NODE_ENV: 'production',
     DATA_DIR: dataDir,
+    WEB_DIR: webDir,
     PUBLIC_BASE_URL: ORIGIN,
     FEISHU_APP_ID: 'cli_test',
     FEISHU_APP_SECRET: 'app-secret-value',
@@ -305,6 +312,105 @@ test('the host can rehearse at the size of the real team; nobody else can', asyn
     assert.equal(real.people.length, 1);
   } finally {
     close();
+  }
+});
+
+test('the control room and the big screen are served to the host alone', async () => {
+  // One site, three accounts: the host, an ordinary member, and a namesake of the host.
+  const who: { profile?: Record<string, unknown> } = {};
+  const { app, close } = setup({ feishu: fakeFeishu(who) });
+  const signIn = async (profile: Record<string, unknown> | undefined, query = '') => {
+    who.profile = profile;
+    const { authorize, cookie } = await begin(app, query);
+    const callback = await app.request(`${ORIGIN}/api/auth/callback?code=abc&state=${authorize.searchParams.get('state')}`, {
+      headers: { Cookie: cookie },
+    });
+    return { session: cookieOf(callback, 'xmas_sid')!, landing: callback.headers.get('location') };
+  };
+  const page = (route: string, session?: string, method = 'GET') =>
+    app.request(`${ORIGIN}${route}`, { method, headers: session ? { Cookie: session } : {} });
+  const status = async (route: string, session?: string) => (await app.request(`${ORIGIN}${route}`, { headers: session ? { Cookie: session } : {} })).status;
+  const hostPages = ['/admin', '/admin/', '/admin//', '/admin?x=1', '/stage', '/stage/', '/stage?demo=1'];
+  try {
+    const host = await signIn({ open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' });
+    // Asking for the control room while signing in changes nothing: the page is still refused afterwards.
+    const member = await signIn(undefined, '?next=/admin');
+    assert.equal(member.landing, '/admin');
+    // The role follows the Feishu account, never the display name.
+    const namesake = await signIn({ open_id: 'ou_other', union_id: 'on_other', name: '赵程鑫' });
+
+    for (const route of hostPages) {
+      for (const [label, session] of [['a member', member.session], ['a namesake of the host', namesake.session]] as const) {
+        const refused = await page(route, session);
+        assert.equal(refused.status, 302, `${label} asking for ${route} is turned away`);
+        assert.equal(refused.headers.get('location'), '/', `${label} asking for ${route} is sent home`);
+        assert.equal(refused.headers.get('cache-control'), 'no-store');
+        assert.equal(await refused.text(), '', 'and receives nothing of the page');
+      }
+      assert.equal((await page(route, member.session, 'HEAD')).status, 302, `HEAD ${route}`);
+
+      const served = await page(route, host.session);
+      assert.equal(served.status, 200, `the host is served ${route}`);
+      assert.equal(served.headers.get('cache-control'), 'no-store', 'the answer depends on who asks, so it is never stored');
+      assert.equal(await served.text(), SHELL);
+
+      // Not signed in: the page only offers sign-in, and there is nothing behind it to read.
+      for (const cookie of [undefined, 'xmas_sid=forged']) {
+        const anonymous = await page(route, cookie);
+        assert.equal(anonymous.status, 200, `${route} without a session offers sign-in`);
+        assert.equal(anonymous.headers.get('cache-control'), 'no-store');
+      }
+    }
+
+    // Every other address is the members' site and stays open to them.
+    for (const route of ['/', '/administrator', '/admin/users', '/Admin', '/stagehand', '/x/admin']) {
+      assert.equal(await status(route, member.session), 200, `${route} is not a host page`);
+    }
+
+    // The entrance is drawn from this flag, and the data behind the pages is checked on every request.
+    for (const [session, admin, code] of [[host.session, true, 200], [member.session, false, 403], [namesake.session, false, 403]] as const) {
+      assert.equal((await json(await page('/api/state', session))).me.admin, admin);
+      assert.equal(await status('/api/admin/state', session), code);
+      assert.equal(await status('/api/stage', session), code);
+      assert.equal(await status('/api/stage?demo=1', session), code);
+    }
+    for (const route of ['/api/admin/state', '/api/stage', '/api/stage?demo=1']) {
+      assert.equal(await status(route), 401, `${route} requires a session`);
+      assert.equal(await status(route, 'xmas_sid=forged'), 401, `${route} is not fooled by a made-up session`);
+    }
+  } finally {
+    close();
+  }
+});
+
+test('the host is exactly the accounts named in the configuration', async () => {
+  const profile = { open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' };
+  const cases: { ids: string; admin: boolean }[] = [
+    { ids: 'on_host', admin: true },
+    { ids: 'ou_host', admin: true },
+    { ids: ' ou_host , on_host ', admin: true },
+    { ids: 'ou_someone_else,on_someone_else', admin: false },
+    // The list holds ids. A name, a prefix or an empty entry opens nothing.
+    { ids: '赵程鑫', admin: false },
+    { ids: 'on_', admin: false },
+    { ids: ',,', admin: false },
+    { ids: '', admin: false },
+  ];
+  for (const scenario of cases) {
+    const { app, close } = setup({ env: { ADMIN_IDS: scenario.ids }, feishu: fakeFeishu({ profile }) });
+    try {
+      const { authorize, cookie } = await begin(app);
+      const callback = await app.request(`${ORIGIN}/api/auth/callback?code=abc&state=${authorize.searchParams.get('state')}`, {
+        headers: { Cookie: cookie },
+      });
+      const headers = { Cookie: cookieOf(callback, 'xmas_sid')! };
+      const label = `ADMIN_IDS=${JSON.stringify(scenario.ids)}`;
+      assert.equal((await json(await app.request(`${ORIGIN}/api/state`, { headers }))).me.admin, scenario.admin, label);
+      assert.equal((await app.request(`${ORIGIN}/api/admin/state`, { headers })).status, scenario.admin ? 200 : 403, label);
+      assert.equal((await app.request(`${ORIGIN}/admin`, { headers })).status, scenario.admin ? 200 : 302, label);
+    } finally {
+      close();
+    }
   }
 });
 

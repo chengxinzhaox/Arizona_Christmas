@@ -1,6 +1,6 @@
 import '../styles/admin.css';
 
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { AdminState, AwardKey, AwardsScene, Phase } from '../../../shared/types.ts';
 import { messageOf, post } from '../lib/api.ts';
 import { AWARDS, PAPARAZZI } from '../lib/awards.ts';
@@ -56,15 +56,30 @@ export default function Admin() {
     [busy, refresh, toast],
   );
 
+  // This page is the host's alone. The server already turns other members away before serving it;
+  // should a member end up here anyway (or stop being the host), they are sent home at once.
+  const denied = error?.status === 403;
+  useEffect(() => {
+    if (denied) location.replace('/');
+  }, [denied]);
+
+  if (denied) return null;
+
   if (!state) {
     return (
       <main className="admin center-screen">
         {error ? (
           <div className="admin-denied">
-            <p>{error.status === 401 ? '请先登录' : error.status === 403 ? '这里只有管理员可以进入' : '连接不上服务器'}</p>
-            <a className="btn btn-line" href="/">
-              返回
-            </a>
+            <p>{error.status === 401 ? '请先登录' : '连接不上服务器'}</p>
+            {error.status === 401 ? (
+              <a className="btn btn-line" href={`/api/auth/login?next=${encodeURIComponent('/admin')}`}>
+                飞书登录
+              </a>
+            ) : (
+              <a className="btn btn-line" href="/">
+                返回
+              </a>
+            )}
           </div>
         ) : (
           <Star className="spinner" size={22} />
