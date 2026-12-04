@@ -1,0 +1,926 @@
+/* Member-facing pages. Designed for a phone held in one hand; they simply centre on larger screens. */
+
+main {
+  position: relative;
+  /* Fills whatever the footer leaves, so short pages can centre themselves. */
+  flex: 1 0 auto;
+  width: min(100%, 520px);
+  margin: 0 auto;
+  padding: calc(var(--safe-top) + 24px) 28px 36px;
+}
+
+.center-screen {
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+
+/* ---- lockup ---------------------------------------------------------------- */
+
+.lockup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.lockup-title {
+  margin-top: 18px;
+  /* Room for the descender and the italic overhang inside the clipped gradient. */
+  padding: 0 0.12em 0.14em;
+  font-size: clamp(68px, 21vw, 104px);
+}
+
+.lockup-year {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-top: 10px;
+  color: var(--gold);
+}
+
+.lockup-year > span {
+  width: 34px;
+  height: 1px;
+  background: var(--gold-40);
+}
+
+.lockup-year > em {
+  font-style: normal;
+  font-size: 19px;
+  letter-spacing: 0.42em;
+  margin-right: -0.42em;
+}
+
+/* ---- welcome ---------------------------------------------------------------- */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: calc(var(--safe-bottom) + 40px);
+}
+
+.welcome-star {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--gold-hi);
+  transform-origin: top center;
+  translate: -50% 0;
+  animation: sway 7s var(--ease-soft) infinite alternate;
+  --sway: 1.6deg;
+}
+
+.welcome-thread {
+  width: 1px;
+  height: clamp(90px, 21dvh, 190px);
+  background: linear-gradient(180deg, transparent, var(--gold-40) 40%, var(--gold));
+}
+
+.welcome-star > svg {
+  margin-top: -2px;
+  filter: drop-shadow(0 0 14px rgba(243, 222, 170, 0.75));
+  animation: twinkle 4.5s var(--ease-soft) infinite;
+}
+
+.welcome .lockup {
+  margin-top: 6dvh;
+}
+
+.welcome-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  margin-top: clamp(56px, 13dvh, 120px);
+}
+
+.welcome-actions .btn-solid {
+  min-width: 216px;
+}
+
+.btn.is-busy {
+  opacity: 0.6;
+  pointer-events: none;
+}
+
+.dev-login {
+  display: flex;
+  gap: 10px;
+}
+
+.dev-login input {
+  width: 168px;
+  padding: 0 16px;
+  border: 1px solid var(--ivory-20);
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--ivory);
+  background: transparent;
+  outline: none;
+}
+
+.dev-login input::placeholder {
+  color: var(--ivory-40);
+}
+
+.dev-login input:focus {
+  border-color: var(--gold-40);
+}
+
+/* ---- garland ---------------------------------------------------------------- */
+
+.garland {
+  position: relative;
+  width: 100%;
+}
+
+.hang {
+  position: absolute;
+  top: 0;
+  width: 0;
+  transform-origin: top center;
+  animation: sway ease-in-out infinite alternate;
+}
+
+.hang-drop {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: max-content;
+  translate: -50% 0;
+  animation: drop-in 1.5s var(--ease-spring) both;
+}
+
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-40px);
+  }
+}
+
+.garland-layer {
+  position: absolute;
+  inset: 0;
+}
+
+.hang-thread {
+  width: 1px;
+  /* The ornament's cap sits on top of the thread's end. */
+  height: calc(var(--thread) - var(--s) * 0.22);
+  margin-bottom: calc(var(--s) * 0.22);
+  background: linear-gradient(180deg, transparent 0, rgba(220, 188, 120, 0.3) 30%, rgba(220, 188, 120, 0.6));
+}
+
+/* The thread is drawn by the layer underneath; here it only keeps the ornament in place. */
+.garland-layer.is-ornaments .hang-thread {
+  visibility: hidden;
+}
+
+.hang-name {
+  max-width: calc(var(--s) * 1.38);
+  margin-top: calc(var(--s) * 0.15);
+  overflow: hidden;
+  font-size: max(11px, calc(var(--s) * 0.2));
+  line-height: 1.4;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ivory-60);
+}
+
+.hang.is-me .hang-name {
+  color: var(--gold-hi);
+}
+
+.hang.is-me .bauble-body {
+  box-shadow:
+    0 0 0 max(1px, calc(var(--s) * 0.016)) var(--gold-hi),
+    0 0 calc(var(--s) * 0.42) rgba(243, 222, 170, 0.42);
+}
+
+/* ---- lobby ------------------------------------------------------------------ */
+
+.lobby {
+  display: flex;
+  flex-direction: column;
+  padding-top: 0;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
+.lobby-count {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 26px 0 10px;
+  text-align: center;
+}
+
+.lobby-number {
+  padding: 0 0.1em;
+  font-size: 104px;
+  animation: rise 0.8s var(--ease) both;
+}
+
+.lobby-count .label {
+  margin-top: 6px;
+}
+
+.lobby-rule {
+  width: 100%;
+  margin: 30px 0 22px;
+}
+
+/* ---- footer ----------------------------------------------------------------- */
+
+/* Sits at the end of the page rather than floating over it. */
+.footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 10px 20px calc(var(--safe-bottom) + 22px);
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--ivory-40);
+}
+
+.footer i {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--ivory-20);
+}
+
+.footer button,
+.footer a {
+  padding: 6px 2px;
+  transition: color 0.2s;
+}
+
+.footer button:hover,
+.footer a:hover {
+  color: var(--ivory-80);
+}
+
+/* ---- mission: the sealed envelope ------------------------------------------------ */
+
+.mission {
+  padding-top: calc(var(--safe-top) + 20px);
+}
+
+.envelope-scene {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 34px;
+  padding-bottom: 12dvh;
+  animation: fade 0.6s var(--ease-soft) both;
+}
+
+.envelope-label,
+.envelope-hint {
+  transition: opacity 0.35s var(--ease-soft);
+}
+
+.envelope {
+  --w: min(74vw, 300px);
+  position: relative;
+  width: var(--w);
+  height: calc(var(--w) * 0.664);
+  perspective: 900px;
+  filter: drop-shadow(0 34px 34px rgba(0, 0, 0, 0.5));
+  animation: float 6s ease-in-out infinite alternate;
+  transition:
+    transform 0.7s var(--ease) 0.75s,
+    opacity 0.55s var(--ease-soft) 0.8s;
+}
+
+@keyframes float {
+  from {
+    translate: 0 -5px;
+  }
+  to {
+    translate: 0 5px;
+  }
+}
+
+.envelope > span {
+  position: absolute;
+  display: block;
+}
+
+.envelope-back {
+  inset: 0;
+  border-radius: 9px;
+  background: linear-gradient(180deg, #a8996f, #c9b98f);
+}
+
+/* Warm light from inside once the flap lifts. */
+.envelope-glow {
+  left: 8%;
+  right: 8%;
+  top: -34%;
+  height: 90%;
+  background: radial-gradient(50% 60% at 50% 70%, rgba(250, 226, 160, 0.95), rgba(243, 222, 170, 0.35) 45%, transparent 72%);
+  opacity: 0;
+  transition: opacity 0.5s var(--ease-soft) 0.35s;
+}
+
+.envelope-front {
+  inset: 0;
+  border-radius: 9px;
+  background:
+    linear-gradient(90deg, rgba(120, 96, 48, 0.1), transparent 22%, transparent 78%, rgba(120, 96, 48, 0.1)),
+    linear-gradient(180deg, #f6eedb, #eadfc4);
+  clip-path: polygon(0 0, 50% 54%, 100% 0, 100% 100%, 0 100%);
+  overflow: hidden;
+}
+
+.envelope-front > svg {
+  width: 100%;
+  height: 100%;
+}
+
+/* The wrapper turns and casts the shadow; the triangle itself is cut from the child. */
+.envelope-flap {
+  inset: 0 0 auto 0;
+  height: 60%;
+  transform-origin: top center;
+  filter: drop-shadow(0 2px 2.5px rgba(88, 66, 24, 0.42));
+  transition: transform 0.65s var(--ease) 0.18s;
+}
+
+.envelope-flap::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 9px 9px 0 0;
+  background: linear-gradient(180deg, #fdf8ec 10%, #f1e7d0);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+
+.envelope-seal {
+  left: 50%;
+  top: 59%;
+  translate: -50% -50%;
+  filter: drop-shadow(0 3px 5px rgba(60, 12, 10, 0.45));
+  transition:
+    transform 0.32s var(--ease),
+    opacity 0.28s var(--ease-soft);
+}
+
+.envelope:not(:disabled):active .envelope-seal {
+  transform: scale(0.94);
+}
+
+.envelope-scene[data-opening] .envelope-label,
+.envelope-scene[data-opening] .envelope-hint {
+  opacity: 0;
+}
+
+.envelope-scene[data-opening] .envelope {
+  transform: translateY(46px) scale(0.92);
+  opacity: 0;
+  animation-play-state: paused;
+}
+
+.envelope-scene[data-opening] .envelope-seal {
+  transform: scale(0.3) rotate(-25deg);
+  opacity: 0;
+}
+
+.envelope-scene[data-opening] .envelope-flap {
+  transform: rotateX(180deg);
+}
+
+.envelope-scene[data-opening] .envelope-glow {
+  opacity: 1;
+}
+
+/* ---- mission: opened ---------------------------------------------------------------- */
+
+.mission-open {
+  position: relative;
+}
+
+.reseal {
+  position: absolute;
+  top: 2px;
+  right: -8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  color: var(--ivory-40);
+  animation: fade 0.8s var(--ease-soft) 1.2s both;
+}
+
+.reseal svg {
+  color: var(--berry-hi);
+}
+
+.ward,
+.angel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.ward {
+  padding-top: 30px;
+}
+
+.ward-label {
+  animation: fade 0.9s var(--ease-soft) 0.95s both;
+}
+
+/* The ornament rises out of the envelope. */
+.ward-bauble {
+  margin-top: 34px;
+  animation: ascend 1.15s var(--ease-spring) 0.5s both;
+}
+
+@keyframes ascend {
+  from {
+    opacity: 0;
+    transform: translateY(26dvh) scale(0.3);
+  }
+  30% {
+    opacity: 1;
+  }
+}
+
+.ward-bauble .bauble-body,
+.angel-figure .bauble-body {
+  box-shadow:
+    0 0 0 2px var(--gold-hi),
+    0 0 60px rgba(243, 222, 170, 0.32),
+    0 16px 34px -10px rgba(0, 0, 0, 0.7);
+}
+
+.ward-name {
+  margin-top: 22px;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: 0.22em;
+  text-indent: 0.22em;
+  line-height: 1.3;
+}
+
+.ward .ward-name {
+  animation: rise 0.9s var(--ease) 1.05s both;
+}
+
+.mission-rule {
+  margin: 34px 0 26px;
+}
+
+.mission-open > .mission-rule,
+.album {
+  animation: rise 0.9s var(--ease) 1.25s both;
+}
+
+.album-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+
+.album-count {
+  font-size: 13px;
+  letter-spacing: 0.2em;
+  color: var(--ivory-60);
+}
+
+.album-count b {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 0.04em;
+  font-size: 34px;
+  animation: rise 0.5s var(--ease) both;
+}
+
+.album-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+}
+
+.album-tile,
+.album-add {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: 7px;
+}
+
+.album-tile {
+  background: var(--pine-800);
+  animation: fade 0.6s var(--ease-soft) both;
+  animation-delay: calc(var(--i, 0) * 40ms);
+}
+
+.album-tile > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.album-tile.is-pending > img {
+  opacity: 0.4;
+}
+
+.album-tile.is-pending > .spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+}
+
+.album-add {
+  display: grid;
+  place-items: center;
+  color: var(--gold);
+  border: 1px dashed var(--gold-40);
+  transition:
+    background-color 0.25s,
+    border-color 0.25s;
+}
+
+.album-add:hover,
+.album-add:active {
+  border-color: var(--gold);
+  background: rgba(220, 188, 120, 0.06);
+}
+
+.album-note {
+  margin-top: 26px;
+  text-align: center;
+}
+
+/* ---- lightbox ----------------------------------------------------------------------- */
+
+.lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: grid;
+  place-items: center;
+  padding: calc(var(--safe-top) + 64px) 14px calc(var(--safe-bottom) + 64px);
+  background: rgba(3, 8, 6, 0.94);
+  touch-action: pan-y pinch-zoom;
+  animation: fade 0.3s var(--ease-soft) both;
+}
+
+.lightbox-image {
+  max-width: 100%;
+  max-height: 100%;
+  min-height: 0;
+  border-radius: 4px;
+  object-fit: contain;
+  background: var(--pine-900);
+  box-shadow: 0 30px 80px -20px #000;
+  animation: fade 0.35s var(--ease-soft) both;
+}
+
+.lightbox-bar {
+  position: absolute;
+  top: var(--safe-top);
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 60px;
+  padding: 0 10px 0 22px;
+  color: var(--ivory-80);
+}
+
+.lightbox-count {
+  flex: 1;
+  font-size: 20px;
+  letter-spacing: 0.08em;
+}
+
+.lightbox-count i {
+  margin: 0 3px;
+  font-style: normal;
+  color: var(--ivory-40);
+}
+
+.lightbox-delete {
+  padding: 10px 14px;
+  font-size: 13px;
+  letter-spacing: 0.24em;
+  color: #eba59e;
+}
+
+.lightbox-close {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+
+/* ---- watching the big screen -------------------------------------------------------- */
+
+.showtime {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  text-align: center;
+}
+
+.showtime-wreath {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(64vw, 250px);
+  aspect-ratio: 1;
+  margin-bottom: 26px;
+  color: var(--gold-hi);
+}
+
+.showtime-wreath > .wreath-art {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  animation: spin 140s linear infinite;
+}
+
+.showtime-wreath > svg:last-child {
+  filter: drop-shadow(0 0 16px rgba(243, 222, 170, 0.7));
+  animation: twinkle 4s var(--ease-soft) infinite;
+}
+
+.showtime-title {
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  text-indent: 0.34em;
+}
+
+.showtime .quiet {
+  margin-top: 2px;
+}
+
+/* ---- keepsake pages: your angel, votes, the ending -------------------------------- */
+
+.keepsake {
+  padding-top: calc(var(--safe-top) + 46px);
+}
+
+.keepsake-rule {
+  margin: 48px 0 40px;
+}
+
+.angel-figure {
+  position: relative;
+  display: grid;
+  place-items: center;
+  margin-top: 46px;
+}
+
+.angel-figure > .wings {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 276px;
+  translate: -50% -62%;
+  opacity: 0.9;
+}
+
+.angel > div:last-child {
+  width: 100%;
+}
+
+.angel .album-head {
+  text-align: left;
+}
+
+.vote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding-bottom: 110px;
+}
+
+.vote-title {
+  margin-top: 14px;
+  font-size: 30px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  line-height: 1.35;
+}
+
+.ballot {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 26px 6px;
+  width: 100%;
+  margin-top: 44px;
+}
+
+.candidate {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  transition:
+    opacity 0.35s var(--ease),
+    transform 0.35s var(--ease);
+}
+
+.candidate > span:last-child {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--ivory-80);
+  transition: color 0.3s;
+}
+
+.ballot[data-chosen] .candidate[aria-pressed='false'] {
+  opacity: 0.38;
+}
+
+.candidate[aria-pressed='true'] {
+  transform: scale(1.1);
+}
+
+.candidate[aria-pressed='true'] > span:last-child {
+  color: var(--gold-hi);
+}
+
+.candidate[aria-pressed='true'] .bauble-body {
+  box-shadow:
+    0 0 0 2px var(--gold-hi),
+    0 0 30px rgba(243, 222, 170, 0.5);
+}
+
+.vote-bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 6;
+  display: flex;
+  justify-content: center;
+  padding: 30px 24px calc(var(--safe-bottom) + 26px);
+  background: linear-gradient(180deg, transparent, rgba(5, 13, 10, 0.94) 46%);
+  pointer-events: none;
+}
+
+.vote-bar > .btn {
+  min-width: 232px;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: auto;
+}
+
+.voted {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 54px;
+}
+
+.voted-name {
+  margin-top: 20px;
+  font-size: 24px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}
+
+.voted-stamp {
+  position: absolute;
+  top: -8px;
+  left: calc(50% + 34px);
+  padding: 3px 9px 3px 12px;
+  border: 1.5px solid var(--berry-hi);
+  border-radius: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
+  color: var(--berry-hi);
+  background: rgba(8, 23, 17, 0.6);
+  rotate: 12deg;
+  animation: stamp 0.5s var(--ease-spring) 0.5s both;
+}
+
+@keyframes stamp {
+  from {
+    opacity: 0;
+    scale: 2.2;
+  }
+}
+
+.voted .quiet {
+  margin-top: 30px;
+}
+
+.finale {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.finale-title {
+  margin-top: 22px;
+  padding: 0 0.1em 0.12em;
+  font-size: clamp(64px, 19vw, 92px);
+  line-height: 0.96;
+}
+
+.winners {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  width: 100%;
+  margin-top: 46px;
+}
+
+.winner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  text-align: left;
+}
+
+.winner-faces {
+  display: flex;
+}
+
+.winner-faces > .bauble + .bauble {
+  margin-left: -14px;
+}
+
+.winner-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.winner-text .label {
+  font-size: 11px;
+  letter-spacing: 0.3em;
+}
+
+.winner-text strong {
+  font-size: 19px;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+}
+
+.winner-detail {
+  font-size: 34px;
+  font-style: normal;
+  color: var(--gold);
+}
+
+/* Roomier on a laptop or tablet. */
+@media (min-width: 700px) and (min-height: 700px) {
+  .lockup-title {
+    font-size: 124px;
+  }
+
+  .welcome .caps {
+    font-size: 14px;
+  }
+}

@@ -1,0 +1,217 @@
+/* ---- bauble: a person as a glass ornament ----------------------------------- */
+
+.bauble {
+  --s: 64px;
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: var(--s);
+  height: var(--s);
+  color: var(--gold);
+}
+
+.bauble-cap {
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% - var(--s) * 0.085);
+  width: calc(var(--s) * 0.3);
+  transform: translateX(-50%);
+  z-index: 0;
+}
+
+.bauble-body {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 50%;
+  padding: calc(var(--s) * 0.05);
+  background: var(--pine-950);
+  box-shadow:
+    0 0 0 max(1px, calc(var(--s) * 0.016)) var(--gold),
+    0 calc(var(--s) * 0.1) calc(var(--s) * 0.3) calc(var(--s) * -0.08) rgba(0, 0, 0, 0.7);
+  transition: box-shadow 0.5s var(--ease);
+}
+
+.bauble-body > img,
+.bauble-mono {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.bauble-mono {
+  display: grid;
+  place-items: center;
+  color: rgba(244, 237, 221, 0.92);
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: calc(var(--s) * 0.4);
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.bauble-mono[data-long] {
+  font-size: calc(var(--s) * 0.29);
+  letter-spacing: 0.04em;
+}
+
+/* Light catching the glass. */
+.bauble-body::after {
+  content: '';
+  position: absolute;
+  inset: calc(var(--s) * 0.05);
+  border-radius: 50%;
+  background:
+    radial-gradient(60% 46% at 30% 18%, rgba(255, 255, 255, 0.26), transparent 70%),
+    radial-gradient(90% 90% at 70% 100%, rgba(5, 13, 10, 0.38), transparent 60%);
+  pointer-events: none;
+}
+
+.bauble-halo {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--s) * -0.2);
+  z-index: 2;
+  width: calc(var(--s) * 0.66);
+  height: calc(var(--s) * 0.2);
+  border-radius: 50%;
+  border: max(1.2px, calc(var(--s) * 0.022)) solid var(--gold-hi);
+  box-shadow:
+    0 0 calc(var(--s) * 0.16) rgba(243, 222, 170, 0.75),
+    0 0 calc(var(--s) * 0.05) rgba(243, 222, 170, 0.9) inset;
+  opacity: 0;
+  transform: translate(-50%, calc(var(--s) * 0.12)) scale(0.5);
+  transition:
+    opacity 0.7s var(--ease),
+    transform 0.9s var(--ease-spring);
+  pointer-events: none;
+}
+
+.bauble.has-halo .bauble-halo {
+  opacity: 1;
+  transform: translate(-50%, 0) scale(1);
+}
+
+/* ---- small parts ---------------------------------------------------------- */
+
+.rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  color: var(--gold);
+}
+
+.rule > span {
+  flex: 1;
+  max-width: 96px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-40));
+}
+
+.rule > span:last-child {
+  transform: scaleX(-1);
+}
+
+.wings {
+  color: var(--gold);
+  overflow: visible;
+}
+
+.wreath-art {
+  overflow: visible;
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(28px + var(--safe-bottom));
+  z-index: 60;
+  max-width: min(86vw, 420px);
+  padding: 12px 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  letter-spacing: 0.08em;
+  text-align: center;
+  color: var(--pine-950);
+  background: var(--ivory);
+  box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.8);
+  transform: translateX(-50%);
+  animation: toast-in 0.5s var(--ease) both;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 12px);
+  }
+}
+
+.spinner {
+  width: 22px;
+  height: 22px;
+  color: var(--gold);
+  animation: spin 2.4s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---- dialog --------------------------------------------------------------- */
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(3, 9, 7, 0.72);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: fade 0.3s var(--ease-soft) both;
+}
+
+.dialog {
+  width: min(100%, 360px);
+  padding: 34px 28px 26px;
+  border-radius: 20px;
+  text-align: center;
+  background: linear-gradient(180deg, var(--pine-700), var(--pine-800));
+  box-shadow:
+    0 0 0 1px rgba(220, 188, 120, 0.22),
+    0 40px 80px -30px #000;
+  animation: rise 0.45s var(--ease) both;
+}
+
+.dialog h2 {
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+}
+
+.dialog p {
+  margin-top: 12px;
+  font-size: 14px;
+  line-height: 1.9;
+  color: var(--ivory-60);
+}
+
+.dialog-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 28px;
+}
+
+.dialog-actions > .btn {
+  flex: 1;
+  min-height: 46px;
+  padding: 0 12px;
+  font-size: 14px;
+  letter-spacing: 0.2em;
+  text-indent: 0.2em;
+}

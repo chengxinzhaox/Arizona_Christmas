@@ -1,0 +1,17 @@
+[Unit]
+Description=Arizona Team Christmas
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/data00/home/zhaochengxin/apps/arizona-christmas/current
+EnvironmentFile=/data00/home/zhaochengxin/apps/arizona-christmas/shared/app.env
+ExecStart=/bin/bash /data00/home/zhaochengxin/apps/arizona-christmas/current/start.sh
+Restart=on-failure
+RestartSec=3
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=default.target
