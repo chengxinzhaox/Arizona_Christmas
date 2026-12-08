@@ -78,6 +78,11 @@ export interface ClientState {
   };
 }
 
+/** The solo pages come first; the next page holds the complete wall. */
+export function soloPhotoCount(total: number): number {
+  return Math.min(total, 3);
+}
+
 export interface StageCeremony {
   /** -1 opening, 0..total-1 a person's turn, total = finale. */
   index: number;
@@ -91,7 +96,7 @@ export interface StageCeremony {
   /** Only sent once the reveal has been triggered. */
   angelId: number | null;
   photos: PhotoInfo[];
-  /** Which of the photos is on screen during the photos step. */
+  /** Zero-based photo page. soloPhotoCount(photos.length) is the wall. */
   photoIndex: number;
   /** People whose turn is over. */
   doneIds: number[];

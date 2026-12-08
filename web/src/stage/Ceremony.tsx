@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { placeNames, ringLayout } from '../../../shared/ring-layout.ts';
-import type { Person, StageState } from '../../../shared/types.ts';
+import { soloPhotoCount, type Person, type StageState } from '../../../shared/types.ts';
 import { photoUrl } from '../lib/api.ts';
 import { seeded } from '../lib/random.ts';
 import { Bauble } from '../ui/Bauble.tsx';
@@ -114,7 +114,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
 
   // Have the photos in memory before they are asked for.
   useEffect(() => {
-    for (const photo of ceremony.photos) new Image().src = photoUrl(photo.id, 'full', stage.demo);
+    for (const photo of ceremony.photos.slice(0, soloPhotoCount(ceremony.photos.length))) new Image().src = photoUrl(photo.id, 'full', stage.demo);
   }, [ceremony.photos, stage.demo]);
 
   const mode: Mode =

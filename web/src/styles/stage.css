@@ -975,29 +975,47 @@
   color: var(--ivory-40);
 }
 
-.photoshow-dots {
-  display: flex;
-  gap: calc(var(--u) * 0.7);
+/* Keep the dealt prints measurable during the transition into the wall. */
+.photoshow[data-wall] .photoshow-table { visibility: hidden; }
+.print:enabled, .photo-wall-tile { cursor: zoom-in; }
+.print:disabled { pointer-events: none; }
+
+.photo-wall {
+  position: absolute;
+  inset: calc(var(--u) * 13) 3% max(64px, calc(var(--u) * 9));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  scrollbar-color: var(--gold-40) transparent;
+  scrollbar-width: thin;
 }
 
-.photoshow-dots > i {
-  width: calc(var(--u) * 0.6);
-  height: calc(var(--u) * 0.6);
-  border-radius: 50%;
-  background: var(--ivory-20);
-  transition:
-    background-color 0.4s,
-    transform 0.4s var(--ease);
+.photo-wall-grid {
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  gap: clamp(9px, calc(var(--u) * 1.8), 26px);
+  width: min(96%, calc(var(--u) * 46 * var(--columns)), calc(var(--u) * 146));
+  margin: 0 auto;
+  padding: max(4px, calc(var(--u) * 0.8)) 0;
 }
 
-.photoshow-dots > i[data-seen] {
-  background: var(--gold-40);
+.photo-wall-tile {
+  aspect-ratio: 4 / 3;
+  min-width: 0;
+  padding: clamp(3px, calc(var(--u) * 0.55), 8px);
+  background: #f8f2e4;
+  border-radius: 2px;
+  box-shadow: 0 3px 12px rgba(0, 0, 0, .28);
+  transform-origin: top left;
 }
 
-.photoshow-dots > i[data-on] {
-  background: var(--gold-hi);
-  transform: scale(1.5);
+.photo-wall-tile img { width: 100%; height: 100%; object-fit: cover; }
+
+@media (max-width: 600px) {
+  .photo-wall-grid { width: 96%; grid-template-columns: repeat(var(--compact-columns), minmax(0, 1fr)); }
 }
+
+body:has(.stage) .lightbox-image { width: 100%; height: 100%; background: transparent; box-shadow: none; }
 
 /* ---- awards ---------------------------------------------------------------------------- */
 

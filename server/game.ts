@@ -14,7 +14,7 @@ import type {
   StageState,
   Winners,
 } from '../shared/types.ts';
-import { AWARDS_SCENES } from '../shared/types.ts';
+import { AWARDS_SCENES, soloPhotoCount } from '../shared/types.ts';
 import { readJson, transaction, writeJson, type Db } from './db.ts';
 import {
   guardianRing,
@@ -376,11 +376,11 @@ export class Game {
         const photos = this.photoRows(this.currentPersonId()!).length;
         if (ceremony.step === 'reveal' && photos > 0) {
           this.setStep(ceremony.index, 'photos');
-        } else if (ceremony.step === 'photos' && ceremony.photo < photos - 1) {
-          // The same key pages through the photos before moving on.
+        } else if (ceremony.step === 'photos' && ceremony.photo < soloPhotoCount(photos)) {
+          // After the last solo print, the next press opens the complete wall.
           ceremony.photo += 1;
         } else {
-          // After the last photo, or straight away when the angel left none, the next person is called.
+          // The wall ends this turn. An empty album skips the photo step.
           this.setStep(ceremony.index + 1, 'call');
         }
       }
@@ -410,7 +410,9 @@ export class Game {
     } else if (this.state.phase === 'ceremony') {
       if (ceremony.index < 0) return;
       if (ceremony.index < total && ceremony.step === 'photos' && ceremony.photo > 0) {
-        ceremony.photo -= 1;
+        // Older releases may have saved the index of a fourth or later individual photo.
+        const wall = soloPhotoCount(this.photoRows(this.currentPersonId()!).length);
+        ceremony.photo = Math.max(0, Math.min(ceremony.photo, wall) - 1);
       } else if (ceremony.index < total && ceremony.step === 'photos') {
         this.setStep(ceremony.index, 'reveal', true);
       } else if (ceremony.index < total && ceremony.step === 'reveal') {
@@ -421,8 +423,8 @@ export class Game {
         const previous = ceremony.index - 1;
         const photos = this.photoRows(ceremony.order[previous]!).length;
         this.setStep(previous, photos > 0 ? 'photos' : 'reveal', true);
-        // Stepping back lands on the last photo that was shown.
-        ceremony.photo = Math.max(0, photos - 1);
+        // The wall was the last page before calling the next person.
+        ceremony.photo = soloPhotoCount(photos);
       }
     } else {
       return;
@@ -726,6 +728,7 @@ export class Game {
       }
     }
 
+    const photos = revealing ? this.photoRows(personId).map((row) => this.photoInfo(row)) : [];
     return {
       index,
       total,
@@ -736,8 +739,8 @@ export class Game {
       guessId: personId === null ? null : (guesses[personId] ?? this.state.ceremony.pendingGuess),
       guessLocked: personId !== null && guesses[personId] !== undefined,
       angelId: revealing ? this.angelOf(personId) : null,
-      photos: revealing ? this.photoRows(personId).map((row) => this.photoInfo(row)) : [],
-      photoIndex: this.state.ceremony.photo,
+      photos,
+      photoIndex: Math.min(this.state.ceremony.photo, soloPhotoCount(photos.length)),
       doneIds: done,
       haloIds: done.map((id) => this.angelOf(id)!),
       chain,

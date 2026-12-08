@@ -73,6 +73,7 @@ export default function Stage() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if (document.querySelector('.lightbox')) return;
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
       if (event.target instanceof HTMLElement && event.target.closest('button, a') && [' ', 'Enter'].includes(event.key)) return;
       // Arrow, space, enter and page keys: whatever a keyboard or a presentation clicker sends.
@@ -123,7 +124,7 @@ export default function Stage() {
   const scene = stage.phase === 'awards' ? `awards:${stage.awards?.scene}` : stage.phase === 'mission' ? 'lobby' : stage.phase;
 
   return (
-    <div className="stage" data-controls={controls || undefined} onMouseMove={wake}>
+    <div className="stage" data-controls={controls || undefined} onMouseMove={wake} onTouchStart={wake}>
       <Crossfade id={scene}>
         {stage.phase === 'ceremony' ? (
           <CeremonyStage stage={stage} api={api} />

@@ -9,7 +9,7 @@ import { MemoryPhotoStore } from './storage.ts';
 
 const ADMIN = 'admin-open-id';
 
-function setup(names: string[], seed = 7) {
+function setup(names: string[], seed = 7, maxPhotosPerUser = 3) {
   const db = openDatabase(':memory:');
   let clock = 1_700_000_000_000;
   let version = 0;
@@ -18,7 +18,7 @@ function setup(names: string[], seed = 7) {
   const game = new Game({
     db,
     photos: new MemoryPhotoStore(),
-    maxPhotosPerUser: 3,
+    maxPhotosPerUser,
     joinUrl: 'https://example.test',
     login: { feishu: true, dev: false },
     isAdmin: (user) => user.open_id === ADMIN,
@@ -298,8 +298,9 @@ test('the show runs forwards to the end and back again', () => {
   const seen: string[] = [];
   const snapshot = () => {
     const stage = game.stageState();
+    const photoPage = stage.ceremony?.step === 'photos' ? ':' + stage.ceremony.photoIndex : '';
     return stage.phase === 'ceremony'
-      ? `c:${stage.ceremony!.index}:${stage.ceremony!.index >= 0 && stage.ceremony!.index < PEOPLE.length ? stage.ceremony!.step : '-'}`
+      ? `c:${stage.ceremony!.index}:${stage.ceremony!.index >= 0 && stage.ceremony!.index < PEOPLE.length ? stage.ceremony!.step : '-'}${photoPage}`
       : `a:${stage.awards!.scene}`;
   };
   seen.push(snapshot());
@@ -313,7 +314,7 @@ test('the show runs forwards to the end and back again', () => {
   assert.equal(seen.at(-1), 'a:end');
   assert.equal(seen.filter((entry) => entry.endsWith(':call')).length, PEOPLE.length);
   assert.equal(seen.filter((entry) => entry.endsWith(':reveal')).length, PEOPLE.length);
-  assert.equal(seen.filter((entry) => entry.endsWith(':photos')).length, 1);
+  assert.equal(seen.filter((entry) => entry.includes(':photos:')).length, 2);
   assert.ok(seen.includes(`c:${PEOPLE.length}:-`), 'finale');
 
   // Finale shows the whole ring, each guarding the next.
@@ -336,40 +337,36 @@ test('the show runs forwards to the end and back again', () => {
   assert.deepEqual(back, [...seen].reverse());
 });
 
-test('the same key pages through a person’s photos before moving on', () => {
-  const { game, users, wardOf } = setup(PEOPLE);
-  game.match();
-  const angel = users()[2]!;
-  for (const tag of ['a', 'b', 'c']) game.addPhoto(angel, photo(tag));
-  game.setPhase('ceremony');
-  advance(game);
-  while (game.stageState().ceremony!.person!.id !== wardOf(angel.id)) {
+test('up to three solo photos lead to one complete wall, with symmetric backward navigation', () => {
+  for (const count of [0, 1, 2, 3, 4, 11]) {
+    const { game, users, wardOf } = setup(PEOPLE, 7, 12);
+    game.match();
+    const angel = users()[2]!;
+    const ward = wardOf(angel.id);
+    for (let i = 0; i < count; i++) game.addPhoto(angel, photo(String(i)));
+    game.setPhase('ceremony');
+    while (game.stageState().ceremony!.person?.id !== ward) advance(game);
     advance(game);
-    if (game.stageState().ceremony!.step !== 'call') advance(game);
+    const turn = () => game.stageState().ceremony!;
+    const wall = Math.min(count, 3);
+    if (count > 0) {
+      for (let page = 0; page <= wall; page++) {
+        advance(game);
+        assert.deepEqual([turn().step, turn().photoIndex, turn().photos.length], ['photos', page, count]);
+      }
+    }
+    advance(game);
+    assert.notEqual(turn().person?.id, ward);
+    game.prev();
+    assert.equal(turn().person!.id, ward);
+    if (count > 0) {
+      for (let page = wall; page >= 0; page--) {
+        assert.deepEqual([turn().step, turn().photoIndex], ['photos', page]);
+        game.prev();
+      }
+    }
+    assert.equal(turn().step, 'reveal');
   }
-  const at = () => {
-    const { step, photoIndex, person } = game.stageState().ceremony!;
-    return `${person?.id}:${step}:${photoIndex}`;
-  };
-  const ward = wardOf(angel.id);
-  advance(game);
-  assert.equal(at(), `${ward}:reveal:0`);
-  advance(game);
-  assert.equal(at(), `${ward}:photos:0`);
-  advance(game);
-  advance(game);
-  assert.equal(at(), `${ward}:photos:2`);
-  game.prev();
-  assert.equal(at(), `${ward}:photos:1`);
-  advance(game);
-  advance(game);
-  assert.notEqual(game.stageState().ceremony!.person?.id, ward, 'after the last photo the next person is called');
-  game.prev();
-  assert.equal(at(), `${ward}:photos:2`, 'stepping back returns to the last photo');
-  game.prev();
-  game.prev();
-  game.prev();
-  assert.equal(at(), `${ward}:reveal:0`);
 });
 
 test('state written by an earlier release still loads', () => {

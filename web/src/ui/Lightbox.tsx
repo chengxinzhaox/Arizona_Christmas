@@ -7,11 +7,13 @@ import { photoUrl } from '../lib/api.ts';
 export function Lightbox({
   photos,
   start,
+  demo = false,
   onClose,
   onDelete,
 }: {
   photos: PhotoInfo[];
   start: number;
+  demo?: boolean;
   onClose: () => void;
   /** When given, a delete control is shown for the current photo. */
   onDelete?: (photo: PhotoInfo) => void;
@@ -72,7 +74,7 @@ export function Lightbox({
       <img
         key={photo.id}
         className="lightbox-image"
-        src={photoUrl(photo.id, 'full')}
+        src={photoUrl(photo.id, 'full', demo)}
         alt=""
         draggable={false}
         style={{ aspectRatio: `${photo.width} / ${photo.height}` }}
