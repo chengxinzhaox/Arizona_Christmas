@@ -8,14 +8,12 @@ import { Star, Wings, WreathArt } from '../ui/ornaments.tsx';
 import { PhotoShow } from './PhotoShow.tsx';
 import type { StageApi } from './Stage.tsx';
 
-/** How long the light skips around before settling on who is next. */
-const PICK_MS = 2100;
 const SPIN_LEAD_MS = 900;
 const SPIN_MS = 10500;
 const FOUND_HOLD_MS = 1500;
 
 type Reveal = 'waiting' | 'spinning' | 'found' | 'together';
-type Mode = 'opening' | 'picking' | 'asking' | Reveal | 'finale';
+type Mode = 'opening' | 'asking' | Reveal | 'finale';
 
 const pad = (value: number) => String(value).padStart(2, '0');
 
@@ -36,7 +34,6 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
   };
   const names = useMemo(() => placeNames(people.map((member) => member.name), radius, size), [people, radius, size]);
 
-  const [picked, setPicked] = useState(true);
   const [reveal, setReveal] = useState<Reveal>('waiting');
   const comet = useRef<HTMLDivElement>(null);
   const ring = useRef<HTMLDivElement>(null);
@@ -44,7 +41,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
   const turn = `${index}:${step}:${stepAt}`;
   const done = useMemo(() => new Set(ceremony.doneIds), [ceremony.doneIds]);
 
-  // Drives the two animated moments: choosing who is next, and the light finding their angel.
+  // Only the guardian reveal sends the light around the wreath.
   useEffect(() => {
     const slots = () => Array.from(ring.current?.querySelectorAll<HTMLElement>('[data-slot]') ?? []);
     const light = (slot: number | null) => {
@@ -55,48 +52,16 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
     };
     const elapsed = stepAt ? api.clock() - stepAt : Number.POSITIVE_INFINITY;
     let frame = 0;
-    const timers: number[] = [];
     const cleanup = () => {
       cancelAnimationFrame(frame);
-      timers.forEach((timer) => window.clearTimeout(timer));
       light(null);
     };
 
-    if (!person) {
-      setPicked(true);
+    if (!person || step === 'call') {
       setReveal('waiting');
       return cleanup;
     }
 
-    if (step === 'call') {
-      setReveal('waiting');
-      if (elapsed >= PICK_MS) {
-        setPicked(true);
-        return cleanup;
-      }
-      setPicked(false);
-      // The light hops between people who have not been up yet, slowing as it goes.
-      const random = seeded(seed);
-      const candidates = people.filter((member) => !done.has(member.id)).map((member) => slotOf.get(member.id)!);
-      const target = slotOf.get(person.id)!;
-      let at = 0;
-      let gap = 85;
-      let previous = -1;
-      while (at < PICK_MS - 420) {
-        let slot = candidates[Math.floor(random() * candidates.length)]!;
-        if (slot === previous && candidates.length > 1) slot = candidates[(candidates.indexOf(slot) + 1) % candidates.length]!;
-        previous = slot;
-        const when = at - elapsed;
-        if (when >= 0) timers.push(window.setTimeout(() => light(slot), when));
-        at += gap;
-        gap *= 1.13;
-      }
-      timers.push(window.setTimeout(() => light(target), Math.max(0, PICK_MS - 420 - elapsed)));
-      timers.push(window.setTimeout(() => setPicked(true), Math.max(0, PICK_MS - elapsed)));
-      return cleanup;
-    }
-
-    setPicked(true);
     const total = SPIN_LEAD_MS + SPIN_MS + FOUND_HOLD_MS;
     if (step === 'photos' || angelId === null || elapsed >= total) {
       setReveal('together');
@@ -153,7 +118,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
   }, [ceremony.photos, stage.demo]);
 
   const mode: Mode =
-    index < 0 ? 'opening' : index >= count ? 'finale' : step === 'call' ? (picked ? 'asking' : 'picking') : reveal;
+    index < 0 ? 'opening' : index >= count ? 'finale' : step === 'call' ? 'asking' : reveal;
   const together = mode === 'together';
   const angel = angelId === null ? null : (people.find((member) => member.id === angelId) ?? null);
   const guess = guessId === null ? null : (people.find((member) => member.id === guessId) ?? null);
@@ -167,7 +132,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
 
   const pose = (member: Person): 'ring' | 'center' | 'left' | 'right' => {
     if (!person || mode === 'opening' || mode === 'finale') return 'ring';
-    if (member.id === person.id) return mode === 'picking' ? 'ring' : together ? 'left' : 'center';
+    if (member.id === person.id) return together ? 'left' : 'center';
     if (together && member.id === angelId) return 'right';
     return 'ring';
   };
@@ -250,13 +215,6 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
               <span className="caps">Arizona Team · {new Date().getFullYear()}</span>
               <h1 className="heart-title">守护天使</h1>
               <p className="display gilt heart-latin">Guardian Angels</p>
-            </div>
-          )}
-
-          {mode === 'picking' && (
-            <div className="heart-block heart-picking" key="picking">
-              <Star className="heart-star" size="calc(var(--u) * 4)" />
-              <p className="label heart-label">下一位</p>
             </div>
           )}
 

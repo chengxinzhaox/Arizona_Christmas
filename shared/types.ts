@@ -61,6 +61,8 @@ export interface ClientState {
   /** Lobby: everyone who has arrived. Afterwards: the matched participants. */
   people: Person[];
   mission?: {
+    envelopeId: string;
+    envelopeOpened: boolean;
     ward: Person;
     photos: PhotoInfo[];
     max: number;

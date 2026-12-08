@@ -1,49 +1,76 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ClientState, PhotoInfo } from '../../../shared/types.ts';
-import { del, memberUrl, messageOf, photoUrl } from '../lib/api.ts';
+import { del, memberUrl, messageOf, photoUrl, post } from '../lib/api.ts';
 import { PhotoError, preparePhoto, uploadPhoto } from '../lib/photo.ts';
 import { Bauble } from '../ui/Bauble.tsx';
 import { Confirm, useToast } from '../ui/feedback.tsx';
 import { Lightbox } from '../ui/Lightbox.tsx';
 import { Rule, Seal, Star } from '../ui/ornaments.tsx';
 
-type Stage = 'sealed' | 'opening' | 'open';
+type Opening = 'idle' | 'saving' | 'opening' | 'opened';
 
-/**
- * The secret part: who you guard, and your photos with them.
- * It always starts sealed, and seals itself again whenever the page is put away,
- * so a glance at someone's screen gives nothing away.
- */
 export function Mission({ state, refresh }: { state: ClientState; refresh: () => Promise<void> }) {
-  const [stage, setStage] = useState<Stage>('sealed');
+  const mission = state.mission!;
+  const toast = useToast();
+  const [opening, setOpening] = useState<Opening>('idle');
+  const [wardVisible, setWardVisible] = useState(false);
+  const leftPage = useRef(false);
 
   useEffect(() => {
-    const onHide = () => {
-      if (document.visibilityState === 'hidden') setStage('sealed');
+    const hideWard = () => {
+      leftPage.current = true;
+      setWardVisible(false);
+      setOpening((current) => current === 'opening' ? 'opened' : current);
     };
-    document.addEventListener('visibilitychange', onHide);
-    return () => document.removeEventListener('visibilitychange', onHide);
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') hideWard();
+    };
+    window.addEventListener('pagehide', hideWard);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', hideWard);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
   }, []);
 
   useEffect(() => {
-    if (stage !== 'opening') return;
-    const timer = window.setTimeout(() => setStage('open'), 1500);
+    if (opening !== 'opening') return;
+    const timer = window.setTimeout(() => setOpening('opened'), 1500);
     return () => window.clearTimeout(timer);
-  }, [stage]);
+  }, [opening]);
 
+  const open = async () => {
+    if (opening !== 'idle') return;
+    leftPage.current = false;
+    setOpening('saving');
+    try {
+      const result = await post<{ firstOpen: boolean }>(memberUrl('/api/mission/open'), { envelopeId: mission.envelopeId });
+      const reveal = result.firstOpen && !leftPage.current && document.visibilityState === 'visible';
+      setWardVisible(reveal);
+      setOpening(reveal ? 'opening' : 'opened');
+    } catch (error) {
+      toast(messageOf(error));
+      setOpening('idle');
+    }
+    await refresh();
+  };
+
+  const showAlbum = opening === 'opened' || opening === 'opening' || (opening === 'idle' && mission.envelopeOpened);
   return (
-    <main className="mission" data-stage={stage}>
-      {stage !== 'open' && <Envelope opening={stage === 'opening'} onOpen={() => setStage('opening')} />}
-      {stage !== 'sealed' && <Opened key={state.mission!.ward.id} state={state} refresh={refresh} onSeal={() => setStage('sealed')} />}
+    <main className="mission" data-opening={opening === 'opening' || undefined}>
+      {(!showAlbum || opening === 'opening') && (
+        <Envelope opening={opening === 'opening'} busy={opening !== 'idle'} onOpen={open} />
+      )}
+      {showAlbum && <Opened state={state} refresh={refresh} wardVisible={wardVisible} onToggle={() => setWardVisible((value) => !value)} />}
     </main>
   );
 }
 
-function Envelope({ opening, onOpen }: { opening: boolean; onOpen: () => void }) {
+function Envelope({ opening, busy, onOpen }: { opening: boolean; busy: boolean; onOpen: () => void }) {
   return (
     <div className="envelope-scene" data-opening={opening || undefined}>
       <p className="label envelope-label">仅你可见</p>
-      <button className="envelope" onClick={onOpen} disabled={opening} aria-label="打开密信">
+      <button className="envelope" onClick={onOpen} disabled={busy} aria-label="打开密信">
         <span className="envelope-back" />
         <span className="envelope-glow" />
         <span className="envelope-front">
@@ -66,11 +93,15 @@ interface Pending {
   preview: string | null;
 }
 
-function Opened({ state, refresh, onSeal }: { state: ClientState; refresh: () => Promise<void>; onSeal: () => void }) {
+function Opened({ state, refresh, wardVisible, onToggle }: {
+  state: ClientState;
+  refresh: () => Promise<void>;
+  wardVisible: boolean;
+  onToggle: () => void;
+}) {
   const mission = state.mission!;
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
-  const [wardVisible, setWardVisible] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
   const [removing, setRemoving] = useState<PhotoInfo | null>(null);
@@ -124,16 +155,11 @@ function Opened({ state, refresh, onSeal }: { state: ClientState; refresh: () =>
 
   return (
     <div className="mission-open">
-      <button className="reseal" onClick={onSeal}>
-        <Star size={9} />
-        封好
-      </button>
-
       <section className="ward">
         <button
           className="btn btn-line btn-small"
           aria-expanded={wardVisible}
-          onClick={() => setWardVisible((visible) => !visible)}
+          onClick={onToggle}
         >
           {wardVisible ? '隐藏守护对象' : '查看守护对象'}
         </button>

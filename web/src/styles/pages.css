@@ -421,25 +421,6 @@ main {
   position: relative;
 }
 
-.reseal {
-  position: absolute;
-  top: 2px;
-  right: -8px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px;
-  font-size: 12px;
-  letter-spacing: 0.2em;
-  color: var(--ivory-40);
-  animation: fade 0.8s var(--ease-soft) 1.2s both;
-}
-
-.reseal svg {
-  color: var(--berry-hi);
-}
-
 .ward,
 .angel {
   display: flex;
@@ -482,8 +463,8 @@ main {
   margin: 34px 0 26px;
 }
 
-.mission-open > .mission-rule,
-.album {
+.mission[data-opening] .mission-rule,
+.mission[data-opening] .album {
   animation: rise 0.9s var(--ease) 1.25s both;
 }
 

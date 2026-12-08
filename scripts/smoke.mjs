@@ -125,6 +125,12 @@ await chooseScene('mission');
 const testMember = (await preview()).member;
 same(testMember.me.admin, false);
 same(testMember.mission.photos.length, 0);
+const openDemoEnvelope = () => call(host.cookie, 'POST', '/api/mission/open?demo=member', {
+  json: { envelopeId: testMember.mission.envelopeId },
+});
+same((await openDemoEnvelope()).body.firstOpen, true);
+same((await openDemoEnvelope()).body.firstOpen, false);
+same((await preview()).member.mission.envelopeOpened, true);
 const testPhoto = await call(host.cookie, 'POST', '/api/photos?demo=member', { form: photoForm('rehearsal') });
 same(testPhoto.status, 200);
 const previewPhotoRoute = '/api/photos/' + testPhoto.body.photo.id;
@@ -186,6 +192,9 @@ for (const person of matched) {
   same(state.phase, 'mission');
   ok(state.mission && state.mission.ward.id !== person.id, `${person.name} guards someone else`);
   same(state.reveal, undefined, 'nobody knows their angel yet');
+  same(state.mission.envelopeOpened, false);
+  const opened = await call(person.cookie, 'POST', '/api/mission/open', { json: { envelopeId: state.mission.envelopeId } });
+  same(opened.body.firstOpen, true);
   wardOf.set(person.id, state.mission.ward.id);
 }
 same(new Set(wardOf.values()).size, matched.length, 'everyone is guarded by exactly one angel');

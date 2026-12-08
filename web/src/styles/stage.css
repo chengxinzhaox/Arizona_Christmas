@@ -417,13 +417,11 @@
   color: var(--gold-hi);
 }
 
-.ceremony[data-mode='spinning'] .slot:not(.is-up),
-.ceremony[data-mode='picking'] .slot {
+.ceremony[data-mode='spinning'] .slot:not(.is-up) {
   opacity: 0.5;
 }
 
 .ceremony[data-mode='spinning'] .slot.is-lit,
-.ceremony[data-mode='picking'] .slot.is-lit,
 .ceremony[data-mode='found'] .slot.is-found {
   opacity: 1;
 }
@@ -644,19 +642,15 @@
   top: calc(var(--u) * -12.5);
 }
 
-.heart-picking {
-  top: calc(var(--u) * -6);
-}
-
-.heart-star {
-  display: block;
-  margin: 0 auto calc(var(--u) * 2.4);
-  color: var(--gold-hi);
-  filter: drop-shadow(0 0 calc(var(--u) * 1.4) rgba(243, 222, 170, 0.8));
-  animation: twinkle 1.1s var(--ease-soft) infinite;
+/* A called member takes their place immediately, including when returning from photos. */
+.ceremony[data-mode='asking'] .ring,
+.ceremony[data-mode='asking'] .ring * {
+  transition: none;
+  animation: none;
 }
 
 .heart-solo {
+  animation: none;
   top: 0;
   height: 0;
 }
@@ -687,7 +681,6 @@
   letter-spacing: 0.24em;
   text-indent: 0.24em;
   line-height: 1.2;
-  animation: rise 0.9s var(--ease) 0.5s both;
 }
 
 .heart-ask {
@@ -696,7 +689,6 @@
   right: 0;
   top: calc(var(--u) * 17.4);
   margin: 0;
-  animation: rise 0.9s var(--ease) 0.9s both;
   transition: opacity 0.5s var(--ease);
 }
 

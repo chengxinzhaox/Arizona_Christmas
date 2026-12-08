@@ -261,6 +261,13 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
 
   app.get('/api/state', (c) => c.json(game.clientState(c.get('user'))));
 
+  app.post('/api/mission/open', async (c) => {
+    const { envelopeId } = await json(c);
+    const { target, user } = memberContext(c);
+    if (typeof envelopeId !== 'string') return fail('INVALID_REQUEST', '缺少密信编号');
+    return c.json({ firstOpen: target.openEnvelope(user, envelopeId) });
+  });
+
   app.get('/api/events', (c) => {
     const rehearsing = c.req.query('demo') === '1';
     if (rehearsing) requireAdmin(c);

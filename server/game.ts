@@ -70,6 +70,7 @@ interface PhotoRow {
 
 interface EventState {
   phase: Phase;
+  envelopes: { matchId: string; openedBy: number[] };
   /** Fixed, shuffled seating of the participants around the wreath. */
   ring: number[];
   ceremony: {
@@ -100,6 +101,7 @@ const AWARD_KEYS: readonly AwardKey[] = ['useless', 'surprise'];
 function initialState(): EventState {
   return {
     phase: 'lobby',
+    envelopes: { matchId: randomBytes(16).toString('hex'), openedBy: [] },
     ring: [],
     ceremony: { order: [], index: -1, step: 'call', stepAt: 0, seed: 0, photo: 0, guesses: {}, pendingGuess: null },
     awards: { scene: 'paparazzi', sceneAt: 0, seed: 0, sequences: {} },
@@ -165,6 +167,12 @@ export class Game {
       ceremony: { ...base.ceremony, ...saved?.ceremony },
       awards: { ...base.awards, ...saved?.awards },
     };
+    if (saved && !saved.envelopes && this.state.phase !== 'lobby') {
+      // Previous releases only recorded uploads, which required opening the envelope.
+      const uploaders = this.db.prepare('SELECT DISTINCT uploader_id FROM photos').all() as { uploader_id: number }[];
+      this.state.envelopes.openedBy = uploaders.map((row) => row.uploader_id);
+      writeJson(this.db, STATE_KEY, this.state);
+    }
   }
 
   get phase(): Phase {
@@ -221,8 +229,9 @@ export class Game {
 
   // ---- state --------------------------------------------------------------
 
-  private commit(): void {
-    writeJson(this.db, STATE_KEY, this.state);
+  private commit(state = this.state): void {
+    writeJson(this.db, STATE_KEY, state);
+    this.state = state;
     this.options.onChange();
   }
 
@@ -286,6 +295,24 @@ export class Game {
     this.state.phase = phase;
     if (phase === 'awards') this.enterAwardsScene(this.state.awards.scene);
     this.commit();
+  }
+
+  private envelopeId(userId: number): string {
+    return `${this.state.envelopes.matchId}:${userId}`;
+  }
+
+  openEnvelope(user: UserRow, envelopeId: string): boolean {
+    if (this.phase !== 'mission' || envelopeId !== this.envelopeId(user.id)) {
+      throw new GameError('ENVELOPE_CHANGED', '密信已经更新，请重新查看', 409);
+    }
+    if (!this.isParticipant(user.id)) throw new GameError('NOT_PARTICIPANT', '你没有参与本次匹配', 403);
+    const envelopes = this.state.envelopes;
+    if (envelopes.openedBy.includes(user.id)) return false;
+    this.commit({
+      ...this.state,
+      envelopes: { ...envelopes, openedBy: [...envelopes.openedBy, user.id] },
+    });
+    return true;
   }
 
   // ---- ceremony -------------------------------------------------------------
@@ -630,6 +657,8 @@ export class Game {
 
     if (participant && this.state.phase !== 'lobby') {
       base.mission = {
+        envelopeId: this.envelopeId(user.id),
+        envelopeOpened: this.state.envelopes.openedBy.includes(user.id),
         ward: this.personById(wardId),
         photos: this.uploadsBy(user.id).map((row) => this.photoInfo(row)),
         max: this.options.maxPhotosPerUser,

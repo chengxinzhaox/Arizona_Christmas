@@ -150,6 +150,26 @@ test('a member only ever learns who they guard', () => {
   }
 });
 
+test('opening an envelope is specific to its member and match, and succeeds only once', () => {
+  const { game, users, versionNow } = setup(PEOPLE);
+  const [member, other] = users() as [UserRow, UserRow];
+  game.match();
+  const envelope = game.clientState(member).mission!;
+  assert.equal(envelope.envelopeOpened, false);
+  assert.equal(code(() => game.openEnvelope(other, envelope.envelopeId)), 'ENVELOPE_CHANGED');
+  assert.equal(game.openEnvelope(member, envelope.envelopeId), true);
+  const version = versionNow();
+  assert.equal(game.openEnvelope(member, envelope.envelopeId), false);
+  assert.equal(versionNow(), version);
+  assert.equal(game.clientState(member).mission!.envelopeOpened, true);
+  assert.equal(game.clientState(other).mission!.envelopeOpened, false);
+
+  game.unmatch();
+  game.match();
+  assert.equal(code(() => game.openEnvelope(member, envelope.envelopeId)), 'ENVELOPE_CHANGED');
+  assert.equal(game.clientState(member).mission!.envelopeOpened, false);
+});
+
 test('control room looks the same whatever the pairing and the ballots are', () => {
   // If the view does not change when the secrets change, it cannot leak them.
   const views = new Set<string>();
@@ -355,6 +375,7 @@ test('the same key pages through a person’s photos before moving on', () => {
 test('state written by an earlier release still loads', () => {
   const { game, db, users, angelOf } = setup(PEOPLE);
   game.match();
+  game.addPhoto(users()[1]!, photo('before-receipts'));
   game.setPhase('ceremony');
   advance(game);
   const stored = () => JSON.parse((db.prepare("SELECT value FROM kv WHERE key = 'event'").get() as { value: string }).value);
@@ -363,6 +384,7 @@ test('state written by an earlier release still loads', () => {
   // As an older release would have saved it: without the fields that came later ...
   delete saved.ceremony.photo;
   delete saved.awards;
+  delete saved.envelopes;
   delete saved.ceremony.guesses;
   delete saved.ceremony.pendingGuess;
   db.prepare("UPDATE kv SET value = ? WHERE key = 'event'").run(JSON.stringify(saved));
@@ -376,6 +398,8 @@ test('state written by an earlier release still loads', () => {
     onChange: () => {},
     version: () => 0,
   });
+  assert.equal(reopened.clientState(users()[1]!).mission!.envelopeOpened, true);
+  assert.equal(reopened.clientState(users()[2]!).mission!.envelopeOpened, false);
   const resumed = reopened.stageState().ceremony!;
   assert.equal(resumed.photoIndex, 0);
   assert.equal(resumed.person!.id, onStage, 'the show resumes where it was');
@@ -516,6 +540,8 @@ test('photo prize excludes the correctly identified angel, keeps ties and skips 
 test('state survives a restart', () => {
   const { game, db, users } = setup(PEOPLE);
   game.match();
+  const member = users()[0]!;
+  game.openEnvelope(member, game.clientState(member).mission!.envelopeId);
   game.setPhase('ceremony');
   advance(game);
   advance(game);
@@ -531,6 +557,7 @@ test('state survives a restart', () => {
     version: () => 0,
   });
   const after = reopened.stageState().ceremony!;
+  assert.equal(reopened.clientState(member).mission!.envelopeOpened, true);
   assert.equal(after.index, before.index);
   assert.equal(after.step, 'reveal');
   assert.equal(after.angelId, before.angelId);

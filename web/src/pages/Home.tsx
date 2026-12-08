@@ -38,7 +38,7 @@ export function MemberView({ state, refresh }: { state: ClientState; refresh: ()
     case 'lobby':
       return <Lobby state={state} />;
     case 'mission':
-      return state.mission ? <Mission state={state} refresh={refresh} /> : <Outsider />;
+      return state.mission ? <Mission key={state.mission.envelopeId} state={state} refresh={refresh} /> : <Outsider />;
     case 'ceremony':
       return <Ceremony state={state} />;
     case 'awards':
