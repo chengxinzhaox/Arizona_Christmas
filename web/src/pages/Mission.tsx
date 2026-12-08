@@ -34,7 +34,7 @@ export function Mission({ state, refresh }: { state: ClientState; refresh: () =>
   return (
     <main className="mission" data-stage={stage}>
       {stage !== 'open' && <Envelope opening={stage === 'opening'} onOpen={() => setStage('opening')} />}
-      {stage !== 'sealed' && <Opened state={state} refresh={refresh} onSeal={() => setStage('sealed')} />}
+      {stage !== 'sealed' && <Opened key={state.mission!.ward.id} state={state} refresh={refresh} onSeal={() => setStage('sealed')} />}
     </main>
   );
 }
@@ -70,6 +70,7 @@ function Opened({ state, refresh, onSeal }: { state: ClientState; refresh: () =>
   const mission = state.mission!;
   const toast = useToast();
   const input = useRef<HTMLInputElement>(null);
+  const [wardVisible, setWardVisible] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [viewing, setViewing] = useState<number | null>(null);
   const [removing, setRemoving] = useState<PhotoInfo | null>(null);
@@ -129,11 +130,21 @@ function Opened({ state, refresh, onSeal }: { state: ClientState; refresh: () =>
       </button>
 
       <section className="ward">
-        <p className="label ward-label">你守护的人</p>
-        <div className="ward-bauble">
-          <Bauble person={mission.ward} size="116px" />
-        </div>
-        <h2 className="ward-name">{mission.ward.name}</h2>
+        <button
+          className="btn btn-line btn-small"
+          aria-expanded={wardVisible}
+          onClick={() => setWardVisible((visible) => !visible)}
+        >
+          {wardVisible ? '隐藏守护对象' : '查看守护对象'}
+        </button>
+        {wardVisible && (
+          <>
+            <div className="ward-bauble">
+              <Bauble person={mission.ward} size="116px" />
+            </div>
+            <h2 className="ward-name">{mission.ward.name}</h2>
+          </>
+        )}
       </section>
 
       <Rule className="mission-rule" />

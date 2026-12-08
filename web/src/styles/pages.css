@@ -452,24 +452,9 @@ main {
   padding-top: 30px;
 }
 
-.ward-label {
-  animation: fade 0.9s var(--ease-soft) 0.95s both;
-}
-
-/* The ornament rises out of the envelope. */
 .ward-bauble {
   margin-top: 34px;
-  animation: ascend 1.15s var(--ease-spring) 0.5s both;
-}
-
-@keyframes ascend {
-  from {
-    opacity: 0;
-    transform: translateY(26dvh) scale(0.3);
-  }
-  30% {
-    opacity: 1;
-  }
+  animation: fade 0.25s var(--ease-soft) both;
 }
 
 .ward-bauble .bauble-body,
@@ -490,7 +475,7 @@ main {
 }
 
 .ward .ward-name {
-  animation: rise 0.9s var(--ease) 1.05s both;
+  animation: fade 0.25s var(--ease-soft) both;
 }
 
 .mission-rule {
