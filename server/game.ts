@@ -81,6 +81,9 @@ interface EventState {
     seed: number;
     /** Photo currently shown during the photos step. */
     photo: number;
+    /** Guesses locked at reveal, keyed by the ward. */
+    guesses: Record<string, number>;
+    pendingGuess: number | null;
   };
   awards: {
     scene: AwardsScene;
@@ -98,7 +101,7 @@ function initialState(): EventState {
   return {
     phase: 'lobby',
     ring: [],
-    ceremony: { order: [], index: -1, step: 'call', stepAt: 0, seed: 0, photo: 0 },
+    ceremony: { order: [], index: -1, step: 'call', stepAt: 0, seed: 0, photo: 0, guesses: {}, pendingGuess: null },
     awards: { scene: 'paparazzi', sceneAt: 0, seed: 0, sequences: {} },
   };
 }
@@ -162,9 +165,6 @@ export class Game {
       ceremony: { ...base.ceremony, ...saved?.ceremony },
       awards: { ...base.awards, ...saved?.awards },
     };
-    // An earlier release recorded each person's guess on the big screen. Guesses are now simply
-    // said out loud in the room, so whatever was recorded is not carried forward.
-    delete (this.state.ceremony as { guesses?: unknown }).guesses;
   }
 
   get phase(): Phase {
@@ -305,6 +305,7 @@ export class Game {
 
   private setStep(index: number, step: CeremonyStep, settled = false): void {
     const ceremony = this.state.ceremony;
+    ceremony.pendingGuess = null;
     ceremony.index = index;
     ceremony.step = step;
     // A settled step is shown in its final pose instead of replaying its animation.
@@ -339,6 +340,10 @@ export class Game {
         this.state.phase = 'awards';
         this.enterAwardsScene('paparazzi');
       } else if (ceremony.step === 'call') {
+        const ward = this.currentPersonId()!;
+        const guess = ceremony.guesses[ward] ?? ceremony.pendingGuess;
+        if (guess == null) throw new GameError('GUESS_REQUIRED', '请先在大屏点选一位守护天使');
+        ceremony.guesses[ward] = guess;
         this.setStep(ceremony.index, 'reveal');
       } else {
         const photos = this.photoRows(this.currentPersonId()!).length;
@@ -412,6 +417,28 @@ export class Game {
     const ids = this.state.ceremony.order;
     this.state.ceremony = { ...initialState().ceremony, order: shuffled(ids, this.random) };
     this.state.phase = 'ceremony';
+    this.commit();
+  }
+
+  /** Records who the person on stage believes their angel is. */
+  setGuess(wardId: number, guessId: number | null): void {
+    const ceremony = this.state.ceremony;
+    if (this.phase !== 'ceremony' || this.currentPersonId() !== wardId || ceremony.step !== 'call') {
+      throw new GameError('NOT_GUESSING', '这一轮猜测已结束');
+    }
+    if (ceremony.guesses[wardId] !== undefined) throw new GameError('GUESS_LOCKED', '这次猜测已经揭晓');
+    if (guessId !== null && (guessId === wardId || !this.isParticipant(guessId))) {
+      throw new GameError('INVALID_GUESS', '不能选这位成员');
+    }
+    ceremony.pendingGuess = guessId;
+    this.commit();
+  }
+
+  /** Jump the rehearsal screen to the test member without playing through every other turn. */
+  previewTurn(wardId: number, revealed: boolean): void {
+    if (!this.options.demo || !this.isParticipant(wardId)) throw new GameError('INVALID_PREVIEW', '无法预览');
+    this.state.phase = 'ceremony';
+    this.setStep(this.position(wardId), revealed ? 'photos' : 'call', true);
     this.commit();
   }
 
@@ -554,10 +581,14 @@ export class Game {
     return this.db
       .prepare(
         `SELECT uploader_id AS id, COUNT(*) AS count FROM photos
-         WHERE uploader_id IN (SELECT angel_id FROM assignments)
+         JOIN assignments ON assignments.angel_id = photos.uploader_id
+         WHERE NOT EXISTS (
+           SELECT 1 FROM json_each(?) AS guess
+           WHERE CAST(guess.key AS INTEGER) = assignments.ward_id AND guess.value = assignments.angel_id
+         )
          GROUP BY uploader_id ORDER BY count DESC, MIN(created_at)`,
       )
-      .all() as unknown as { id: number; count: number }[];
+      .all(JSON.stringify(this.state.ceremony.guesses)) as unknown as { id: number; count: number }[];
   }
 
   private winners(): Winners {
@@ -651,7 +682,7 @@ export class Game {
   }
 
   private stageCeremony(): StageCeremony {
-    const { order, index, step, stepAt, seed } = this.state.ceremony;
+    const { order, index, step, stepAt, seed, guesses } = this.state.ceremony;
     const total = order.length;
     const personId = this.currentPersonId();
     const done = order.slice(0, Math.max(0, Math.min(index, total)));
@@ -673,12 +704,15 @@ export class Game {
       stepAt,
       seed,
       person: personId === null ? null : this.personById(personId),
+      guessId: personId === null ? null : (guesses[personId] ?? this.state.ceremony.pendingGuess),
+      guessLocked: personId !== null && guesses[personId] !== undefined,
       angelId: revealing ? this.angelOf(personId) : null,
       photos: revealing ? this.photoRows(personId).map((row) => this.photoInfo(row)) : [],
       photoIndex: this.state.ceremony.photo,
       doneIds: done,
       haloIds: done.map((id) => this.angelOf(id)!),
       chain,
+      correctGuesses: done.filter((id) => guesses[String(id)] === this.angelOf(id)).length,
     };
   }
 
@@ -692,7 +726,7 @@ export class Game {
       awards.paparazzi = {
         ranking: ranking
           .filter((row) => places.includes(row.count))
-          .slice(0, 6)
+          .slice(0, Math.max(6, ranking.filter((row) => row.count === ranking[0]?.count).length))
           .map((row) => ({ person: this.personById(row.id), count: row.count })),
         total: ranking.reduce((sum, row) => sum + row.count, 0),
       };

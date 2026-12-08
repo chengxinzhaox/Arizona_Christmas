@@ -1,3 +1,5 @@
+import { memberUrl } from './api.ts';
+
 const FULL_EDGE = 2560;
 const THUMB_EDGE = 640;
 
@@ -104,7 +106,7 @@ export async function uploadPhoto(photo: PreparedPhoto): Promise<void> {
   const form = new FormData();
   form.append('image', photo.full, 'photo.jpg');
   form.append('thumb', photo.thumb, 'thumb.jpg');
-  const response = await fetch('/api/photos', {
+  const response = await fetch(memberUrl('/api/photos'), {
     method: 'POST',
     credentials: 'same-origin',
     headers: { 'X-Xmas': '1' },

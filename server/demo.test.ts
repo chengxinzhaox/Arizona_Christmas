@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Demo, DEMO_MAX_PEOPLE, DEMO_MIN_PEOPLE } from './demo.ts';
 
-const options = { joinUrl: 'https://example.test', onChange: () => {}, version: () => 0 };
+const options = { joinUrl: 'https://example.test' };
 
 test('a rehearsal of any size has distinct people and runs through to the closing scene', () => {
   for (const people of [DEMO_MIN_PEOPLE, 5, 14, 36, 48, DEMO_MAX_PEOPLE]) {
@@ -19,6 +19,13 @@ test('a rehearsal of any size has distinct people and runs through to the closin
       let photos = 0;
       let scene = '';
       for (let step = 0; step < 5000; step += 1) {
+        const current = demo.game.stageState();
+        if (current.ceremony?.person && current.ceremony.step === 'call') {
+          // The ward's own assignment is never their angel in a ring of three or more.
+          const ward = current.ceremony.person.id;
+          const candidate = demo.game.clientState(demo.game.user(ward)).mission!.ward;
+          demo.game.setGuess(ward, candidate.id);
+        }
         demo.game.next();
         // As the stage does after every action; this is what starts and stops the simulated ballots.
         demo.sync();

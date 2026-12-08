@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ApiFailure, get } from './api.ts';
+import { ApiFailure, get, withMode } from './api.ts';
 
 type VersionListener = (version: number) => void;
 
@@ -10,7 +10,7 @@ let latest = 0;
 
 function connect(): void {
   if (source) return;
-  source = new EventSource('/api/events');
+  source = new EventSource(withMode('/api/events'));
   source.addEventListener('v', (event) => {
     latest = Number((event as MessageEvent<string>).data);
     for (const listener of listeners) listener(latest);

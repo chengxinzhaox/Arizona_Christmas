@@ -39,7 +39,7 @@ function main(): void {
     onChange: hub.bump,
     version: () => hub.current,
   });
-  const demo = new Demo({ joinUrl: config.publicBaseUrl, onChange: hub.bump, version: () => hub.current });
+  const demo = new Demo({ joinUrl: config.publicBaseUrl, maxPhotosPerUser: config.maxPhotosPerUser });
 
   const { app, closeStreams } = createApp({
     config,

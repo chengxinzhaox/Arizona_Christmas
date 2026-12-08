@@ -96,7 +96,7 @@ same((await call(null, 'GET', '/api/state', { headers: { Cookie: 'xmas_sid=forge
 
 // ---- the host's pages -------------------------------------------------------------------
 step('the control room and the big screen are the host\'s alone');
-for (const route of ['/admin', '/admin/', '/stage', '/stage?demo=1']) {
+for (const route of ['/admin/preview', '/admin', '/admin/', '/stage', '/stage?demo=1']) {
   for (const member of members) {
     const refused = await call(member.cookie, 'GET', route);
     same([refused.status, refused.headers.get('location'), refused.body.length], [302, '/', 0], `${member.name} asking for ${route} is sent home with nothing`);
@@ -109,6 +109,46 @@ for (const route of ['/admin', '/admin/', '/stage', '/stage?demo=1']) {
   same((await call(null, 'GET', route)).status, 200, `${route} without a session offers sign-in`);
 }
 same((await call(members[0].cookie, 'GET', '/')).status, 200, 'the rest of the site stays open to members');
+
+// ---- host rehearsing as a member ---------------------------------------------------------
+step('member preview: real interactions on isolated data');
+const preview = async () => (await call(host.cookie, 'GET', '/api/admin/preview')).body;
+const chooseScene = async (scene) => same((await call(host.cookie, 'POST', '/api/admin/preview', { json: { scene } })).status, 200);
+const liveBefore = (await call(host.cookie, 'GET', '/api/admin/state')).body;
+for (const [cookie, expected] of [[null, 401], [members[0].cookie, 403]]) {
+  same((await call(cookie, 'GET', '/api/admin/preview')).status, expected);
+  same((await call(cookie, 'POST', '/api/admin/preview', { json: { scene: 'mission' } })).status, expected);
+  same((await call(cookie, 'POST', '/api/photos?demo=member', { form: photoForm('forbidden') })).status, expected);
+  same((await call(cookie, 'POST', '/api/votes?demo=member', { json: { award: 'useless', candidateId: 1 } })).status, expected);
+}
+await chooseScene('mission');
+const testMember = (await preview()).member;
+same(testMember.me.admin, false);
+same(testMember.mission.photos.length, 0);
+const testPhoto = await call(host.cookie, 'POST', '/api/photos?demo=member', { form: photoForm('rehearsal') });
+same(testPhoto.status, 200);
+const previewPhotoRoute = '/api/photos/' + testPhoto.body.photo.id;
+same((await call(host.cookie, 'GET', previewPhotoRoute + '/full?demo=member')).status, 200);
+same((await call(host.cookie, 'GET', previewPhotoRoute + '/full')).status, 404, 'rehearsal file absent from live storage');
+same((await call(members[0].cookie, 'GET', previewPhotoRoute + '/thumb?demo=member')).status, 403);
+same((await call(host.cookie, 'DELETE', previewPhotoRoute + '?demo=member')).status, 200);
+same((await preview()).member.mission.photos.length, 0);
+await chooseScene('waiting');
+same((await preview()).member.reveal, undefined);
+await chooseScene('revealed');
+ok((await preview()).member.reveal.photos.length > 0, 'member can open their angel’s rehearsal album');
+for (const award of ['useless', 'surprise']) {
+  await chooseScene('vote-' + award);
+  const vote = (await preview()).member.awards.vote;
+  same(vote.myVote, null);
+  const candidateId = vote.candidates[0].id;
+  same((await call(host.cookie, 'POST', '/api/votes?demo=member', { json: { award, candidateId } })).status, 200);
+  same((await preview()).member.awards.vote.myVote, candidateId);
+  same((await call(host.cookie, 'POST', '/api/votes?demo=member', { json: { award, candidateId } })).status, 409);
+}
+await chooseScene('end');
+ok((await preview()).member.awards.winners.useless.length > 0);
+same((await call(host.cookie, 'GET', '/api/admin/state')).body, liveBefore, 'live state, totals and event stream version are untouched');
 
 // ---- live updates -----------------------------------------------------------------------
 step('live update stream');
@@ -207,6 +247,8 @@ for (let guard = 0; guard < 200; guard += 1) {
     same(ceremony.photos.length, 0);
     const person = matched.find((candidate) => candidate.id === ceremony.person.id);
     same((await call(person.cookie, 'GET', '/api/state')).body.reveal, undefined, 'their own phone does not know yet');
+    same((await show('next')).status, 400, 'cannot reveal without a selection');
+    same((await show('guess', { personId: person.id, guessId: wardOf.get(person.id) })).status, 200, 'tap a different member');
     if (person.id === ward.id && host.id !== angel.id) {
       same((await call(host.cookie, 'GET', `/api/photos/${photoId}/full`)).status, 404, 'photos stay hidden until the reveal');
     }

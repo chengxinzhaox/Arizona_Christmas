@@ -1,4 +1,4 @@
-export type Page = 'home' | 'stage' | 'admin';
+export type Page = 'home' | 'stage' | 'admin' | 'preview';
 
 /**
  * Which page an address shows. The browser uses it to pick the view and the server uses it to
@@ -6,6 +6,7 @@ export type Page = 'home' | 'stage' | 'admin';
  */
 export function pageOf(pathname: string): Page {
   const path = pathname.replace(/\/+$/, '');
+  if (path === '/admin/preview') return 'preview';
   return path === '/stage' ? 'stage' : path === '/admin' ? 'admin' : 'home';
 }
 

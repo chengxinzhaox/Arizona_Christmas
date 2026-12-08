@@ -33,7 +33,7 @@ export function Lockup() {
   );
 }
 
-export function Welcome({ login, onSignedIn }: { login: ClientState['login']; onSignedIn: () => void }) {
+export function Welcome({ login, onSignedIn, previewLogin }: { login: ClientState['login']; onSignedIn: () => void; previewLogin?: () => void }) {
   const toast = useToast();
   const [leaving, setLeaving] = useState(false);
   const next = location.pathname + location.search;
@@ -58,7 +58,7 @@ export function Welcome({ login, onSignedIn }: { login: ClientState['login']; on
       <Lockup />
 
       <div className="welcome-actions rise" style={{ '--i': 5 } as React.CSSProperties}>
-        {login.feishu || !login.dev ? (
+        {previewLogin ? <button className="btn btn-solid" onClick={previewLogin}>飞书登录</button> : login.feishu || !login.dev ? (
           <a
             className={`btn btn-solid ${leaving ? 'is-busy' : ''}`}
             href={`/api/auth/login?next=${encodeURIComponent(next.replace(/[?&]login_error=[^&]*/, ''))}`}

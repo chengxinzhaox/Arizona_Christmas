@@ -4,7 +4,7 @@ import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { streamSSE } from 'hono/streaming';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import { isHostPage } from '../shared/routes.ts';
-import type { AwardKey, AwardsScene, Phase } from '../shared/types.ts';
+import { PREVIEW_SCENES, type PreviewScene, type AwardKey, type AwardsScene, type Phase } from '../shared/types.ts';
 import { Auth, AuthError, randomToken, safeEqual } from './auth.ts';
 import type { Config } from './config.ts';
 import { DEMO_MAX_PEOPLE, DEMO_MIN_PEOPLE, type Demo } from './demo.ts';
@@ -96,6 +96,13 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   };
   /** Stage requests carry ?demo=1 while rehearsing with the made-up event. */
   const stageGame = (c: Ctx): Game => (c.req.query('demo') === '1' ? demo.game : game);
+
+  // Member simulation always authenticates the real host before using the fictional member.
+  const memberContext = (c: Ctx) => {
+    if (c.req.query('demo') !== 'member') return { target: game, user: requireUser(c) };
+    requireAdmin(c);
+    return { target: demo.game, user: demo.requireActiveMember() };
+  };
 
   async function json(c: Ctx): Promise<Record<string, unknown>> {
     try {
@@ -255,7 +262,10 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   app.get('/api/state', (c) => c.json(game.clientState(c.get('user'))));
 
   app.get('/api/events', (c) => {
-    requireUser(c);
+    const rehearsing = c.req.query('demo') === '1';
+    if (rehearsing) requireAdmin(c);
+    else requireUser(c);
+    const events = rehearsing ? demo.hub : hub;
     c.header('X-Accel-Buffering', 'no');
     return streamSSE(c, async (stream) => {
       let open = true;
@@ -267,10 +277,10 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
         open = false;
         wake();
       };
-      const unsubscribe = hub.subscribe(send);
+      const unsubscribe = events.subscribe(send);
       streams.add(stop);
       stream.onAbort(stop);
-      send(hub.current);
+      send(events.current);
       while (open) {
         // Wake early on shutdown or disconnect; otherwise send a keep-alive.
         await new Promise<void>((resolve) => {
@@ -300,8 +310,8 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
       onError: (c) => c.json({ error: { code: 'PHOTO_TOO_LARGE', message: '这张照片太大了' } }, 413),
     }),
     async (c) => {
-      const user = requireUser(c);
-      if (!uploadLimit(`upload:${user.id}`)) fail('RATE_LIMITED', '上传得太快了，稍等一下', 429);
+      const { target, user } = memberContext(c);
+      if (!uploadLimit(`${target === game ? 'upload' : 'preview'}:${user.id}`)) fail('RATE_LIMITED', '上传得太快了，稍等一下', 429);
       let form: Record<string, string | File>;
       try {
         form = await c.req.parseBody();
@@ -316,7 +326,8 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
       const meta = inspectImage(full);
       const thumbMeta = inspectImage(small);
       if (!meta || !thumbMeta) return fail('UNSUPPORTED_IMAGE', '无法识别这张图片', 415);
-      const photo = game.addPhoto(user, {
+      if (target !== game && target !== demo.game) fail('PREVIEW_RESET', '彩排已重置，请重新上传', 409);
+      const photo = target.addPhoto(user, {
         full,
         thumb: small,
         width: meta.width,
@@ -329,18 +340,18 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   );
 
   app.delete('/api/photos/:id', (c) => {
-    game.deletePhoto(requireUser(c), c.req.param('id'));
+    const { target, user } = memberContext(c);
+    target.deletePhoto(user, c.req.param('id'));
     return c.json({ ok: true });
   });
 
   app.get('/api/photos/:id/:kind', (c) => {
-    const user = requireUser(c);
     const kind = c.req.param('kind');
     if (kind !== 'full' && kind !== 'thumb') return c.json({ error: { code: 'NOT_FOUND', message: '找不到照片' } }, 404);
-    const rehearsal = c.req.query('demo') === '1';
-    if (rehearsal) requireAdmin(c);
-    // Not found and not allowed look the same, so ids reveal nothing.
-    const photo = (rehearsal ? demo.game : game).readPhoto(user, c.req.param('id'), kind as PhotoKind);
+    const context = c.req.query('demo') === '1'
+      ? { target: demo.game, user: { ...requireAdmin(c), id: 0 } }
+      : memberContext(c);
+    const photo = context.target.readPhoto(context.user, c.req.param('id'), kind as PhotoKind);
     if (!photo) return c.json({ error: { code: 'NOT_FOUND', message: '找不到照片' } }, 404);
     return bytes(photo.data, photo.mime, 'private, max-age=604800, immutable');
   });
@@ -348,12 +359,13 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
   // ---- votes -------------------------------------------------------------------
 
   app.post('/api/votes', async (c) => {
-    const user = requireUser(c);
-    if (!actionLimit(`vote:${user.id}`)) fail('RATE_LIMITED', '操作太频繁了', 429);
+    const { target, user } = memberContext(c);
+    if (!actionLimit(`${target === game ? 'vote' : 'preview'}:${user.id}`)) fail('RATE_LIMITED', '操作太频繁了', 429);
     const body = await json(c);
     if (body.award !== 'useless' && body.award !== 'surprise') fail('INVALID_AWARD', '未知的奖项');
     if (!Number.isInteger(body.candidateId)) fail('INVALID_CANDIDATE', '不能投给这位成员');
-    game.vote(user, body.award as AwardKey, body.candidateId as number);
+    if (target !== game && target !== demo.game) fail('PREVIEW_RESET', '彩排已重置，请重新投票', 409);
+    target.vote(user, body.award as AwardKey, body.candidateId as number);
     return c.json({ ok: true });
   });
 
@@ -366,10 +378,14 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
 
   app.post('/api/admin/show', async (c) => {
     requireAdmin(c);
-    const target = stageGame(c);
     const body = await json(c);
+    const target = stageGame(c);
     switch (body.action) {
       case 'next':
+        if (body.personId !== undefined) {
+          const turn = target.stageState().ceremony;
+          if (turn?.step !== 'call' || turn.person?.id !== body.personId) fail('NOT_GUESSING', '这一轮猜测已结束');
+        }
         target.next();
         break;
       case 'prev':
@@ -380,6 +396,11 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
         break;
       case 'scene':
         target.gotoAwards(body.scene as AwardsScene);
+        break;
+      case 'guess':
+        if (body.guessId !== null && !Number.isInteger(body.guessId)) fail('INVALID_GUESS', '不能选这位成员');
+        if (!Number.isInteger(body.personId)) fail('INVALID_GUESS', '缺少本轮上台成员');
+        target.setGuess(body.personId as number, body.guessId as number | null);
         break;
       default:
         fail('INVALID_REQUEST', '未知的操作');
@@ -400,7 +421,19 @@ export function createApp(deps: AppDeps): { app: Hono<Env>; closeStreams: () => 
       }
       demo.reset(people as number);
     }
-    hub.bump();
+    return c.json({ ok: true });
+  });
+
+  app.get('/api/admin/preview', (c) => {
+    requireAdmin(c);
+    return c.json(demo.preview());
+  });
+
+  app.post('/api/admin/preview', async (c) => {
+    requireAdmin(c);
+    const { scene } = await json(c);
+    if (!PREVIEW_SCENES.includes(scene as PreviewScene)) fail('INVALID_SCENE', '未知的体验阶段');
+    demo.goTo(scene as PreviewScene);
     return c.json({ ok: true });
   });
 

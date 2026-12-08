@@ -79,7 +79,7 @@ function setup(options: { env?: Record<string, string>; feishu?: ReturnType<type
     onChange: hub.bump,
     version: () => hub.current,
   });
-  const demo = new Demo({ joinUrl: config.publicBaseUrl, onChange: hub.bump, version: () => hub.current });
+  const demo = new Demo({ joinUrl: config.publicBaseUrl, maxPhotosPerUser: config.maxPhotosPerUser });
   const { app } = createApp({ config, hub, auth, game, demo, health: () => ({ db: true, uploads: true }) });
   const close = () => {
     demo.close();
@@ -315,7 +315,7 @@ test('the host can rehearse at the size of the real team; nobody else can', asyn
   }
 });
 
-test('the show moves one step at a time and takes no other input', async () => {
+test('the host selects a guess before the stage reveals and locks it', async () => {
   const host = fakeFeishu({ profile: { open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' } });
   const { app, close } = setup({ feishu: host });
   try {
@@ -336,13 +336,12 @@ test('the show moves one step at a time and takes no other input', async () => {
     const called = await ceremony();
     assert.deepEqual([called.index, called.step, called.angelId], [0, 'call', null], 'someone is called; their angel is not sent yet');
 
-    // A guess is said out loud in the room. The screen has no way to take one, or anything else.
-    for (const body of [{ action: 'guess', guessId: called.person.id + 1 }, { action: 'guess', guessId: null }, { action: 'reveal' }, {}]) {
-      const refused = await show(body);
-      assert.equal(refused.status, 400, JSON.stringify(body));
-      assert.equal((await json(refused)).error.code, 'INVALID_REQUEST');
-    }
-    assert.deepEqual(await ceremony(), called, 'a refused request changes nothing');
+    const candidate = called.person.id === 1 ? 2 : 1;
+    assert.equal((await show({ action: 'next' })).status, 400, 'a guess is required');
+    assert.equal((await show({ action: 'guess', personId: called.person.id, guessId: called.person.id })).status, 400);
+    assert.equal((await show({ action: 'guess', personId: candidate, guessId: called.person.id })).status, 400);
+    assert.equal((await show({ action: 'guess', personId: called.person.id, guessId: candidate })).status, 200);
+    assert.equal((await ceremony()).angelId, null, 'choosing does not expose the answer');
 
     assert.equal((await show({ action: 'next' })).status, 200);
     const revealed = await ceremony();
@@ -370,7 +369,7 @@ test('the control room and the big screen are served to the host alone', async (
   const page = (route: string, session?: string, method = 'GET') =>
     app.request(`${ORIGIN}${route}`, { method, headers: session ? { Cookie: session } : {} });
   const status = async (route: string, session?: string) => (await app.request(`${ORIGIN}${route}`, { headers: session ? { Cookie: session } : {} })).status;
-  const hostPages = ['/admin', '/admin/', '/admin//', '/admin?x=1', '/stage', '/stage/', '/stage?demo=1'];
+  const hostPages = ['/admin/preview', '/admin', '/admin/', '/admin//', '/admin?x=1', '/stage', '/stage/', '/stage?demo=1'];
   try {
     const host = await signIn({ open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' });
     // Asking for the control room while signing in changes nothing: the page is still refused afterwards.
@@ -411,10 +410,11 @@ test('the control room and the big screen are served to the host alone', async (
     for (const [session, admin, code] of [[host.session, true, 200], [member.session, false, 403], [namesake.session, false, 403]] as const) {
       assert.equal((await json(await page('/api/state', session))).me.admin, admin);
       assert.equal(await status('/api/admin/state', session), code);
+      assert.equal(await status('/api/admin/preview', session), code);
       assert.equal(await status('/api/stage', session), code);
       assert.equal(await status('/api/stage?demo=1', session), code);
     }
-    for (const route of ['/api/admin/state', '/api/stage', '/api/stage?demo=1']) {
+    for (const route of ['/api/admin/preview', '/api/admin/state', '/api/stage', '/api/stage?demo=1']) {
       assert.equal(await status(route), 401, `${route} requires a session`);
       assert.equal(await status(route, 'xmas_sid=forged'), 401, `${route} is not fooled by a made-up session`);
     }

@@ -1,8 +1,9 @@
 import { openDatabase, type Db } from './db.ts';
-import { Game, type UserRow } from './game.ts';
+import { Game, GameError, type UserRow } from './game.ts';
 import { seededRandomInt, type RandomInt } from './random.ts';
+import { Hub } from './hub.ts';
 import { MemoryPhotoStore } from './storage.ts';
-import type { AwardKey } from '../shared/types.ts';
+import type { AwardKey, ClientState, MemberPreview, PreviewScene } from '../shared/types.ts';
 
 const NAMES = [
   '林知夏', '周予安', '陈星野', '苏慕白', '许清嘉', '顾南乔', '沈亦舟',
@@ -82,12 +83,18 @@ export class Demo {
   game!: Game;
   private db!: Db;
   private users: UserRow[] = [];
+  private lobby!: ClientState;
+  private excludedLobby!: ClientState;
+  private outsider!: UserRow;
+  private staticScene: 'welcome' | 'lobby' | 'excluded' | 'outsider' | null = 'lobby';
+  private reserveBallot = false;
   private timer: NodeJS.Timeout | null = null;
   private random: RandomInt = seededRandomInt(1225);
-  private options: { joinUrl: string; onChange: () => void; version: () => number };
+  readonly hub = new Hub();
+  private options: { joinUrl: string; maxPhotosPerUser?: number };
   private people = DEMO_DEFAULT_PEOPLE;
 
-  constructor(options: { joinUrl: string; onChange: () => void; version: () => number }) {
+  constructor(options: { joinUrl: string; maxPhotosPerUser?: number }) {
     this.options = options;
     this.reset();
   }
@@ -99,6 +106,8 @@ export class Demo {
     }
     this.people = people;
     this.stopVoting();
+    this.staticScene = 'lobby';
+    this.reserveBallot = false;
     this.db?.close();
     this.db = openDatabase(':memory:');
     this.random = seededRandomInt(1225 + Math.floor(Math.random() * 1e6));
@@ -107,23 +116,30 @@ export class Demo {
     demoNames(people).forEach((name, index) => insert.run(`demo:${index}`, name, now + index, now));
     this.users = this.db.prepare('SELECT * FROM users ORDER BY id').all() as unknown as UserRow[];
 
+    const outsiderId = Number(insert.run('demo:visitor', '余冬', now + people, now).lastInsertRowid);
     this.game = new Game({
       db: this.db,
       photos: new MemoryPhotoStore(),
-      maxPhotosPerUser: 99,
-      joinUrl: this.options.joinUrl,
+      maxPhotosPerUser: this.options.maxPhotosPerUser ?? 99,
+      joinUrl: new URL('/admin/preview', this.options.joinUrl).href,
       login: { feishu: false, dev: false },
-      isAdmin: () => true,
-      onChange: this.options.onChange,
-      version: this.options.version,
+      isAdmin: (user) => user.id === 0, // Reserved for the authenticated host’s stage photo requests.
+      onChange: this.hub.bump,
+      version: () => this.hub.current,
       demo: true,
     });
+    this.game.setExcluded(outsiderId, true);
+    this.outsider = this.game.user(outsiderId)!;
+    this.lobby = this.game.clientState(this.member);
+    this.excludedLobby = this.game.clientState(this.outsider);
     this.game.match();
 
     // Uneven on purpose: one busy photographer, a few quiet ones, one with nothing at all.
     const counts = [9, 5, 0, 3, 6, 2, 4, 1, 7, 3, 2, 5, 4, 3];
     this.users.forEach((user, index) => {
-      for (let n = 0; n < counts[index % counts.length]!; n += 1) {
+      const guardsTester = this.game.clientState(user).mission?.ward.id === this.member.id;
+      const count = Math.min(this.options.maxPhotosPerUser ?? 99, Math.max(counts[index % counts.length]!, guardsTester ? 1 : 0));
+      for (let n = 0; n < count; n += 1) {
         const { svg, width, height } = placeholderPhoto(this.random, `彩排 · ${String(n + 1).padStart(2, '0')}`);
         const data = new TextEncoder().encode(svg);
         // Vary the bytes so identical scenes are not rejected as duplicates.
@@ -141,26 +157,85 @@ export class Demo {
     this.game.setPhase('ceremony');
   }
 
-  /** Call after every stage action: ballots trickle in while a demo vote is open. */
+  /** This fictional participant starts with an empty album. */
+  get member(): UserRow {
+    return this.users[2]!;
+  }
+
+  preview(): MemberPreview {
+    const v = this.hub.current;
+    switch (this.staticScene) {
+      case 'welcome': return { v, scene: 'welcome', member: this.game.clientState(null) };
+      case 'lobby': return { v, scene: 'lobby', member: this.lobby };
+      case 'excluded': return { v, scene: 'excluded', member: this.excludedLobby };
+      case 'outsider': return { v, scene: 'outsider', member: this.game.clientState(this.outsider) };
+    }
+    const member = this.game.clientState(this.member);
+    const scene = member.awards?.scene ?? (member.phase === 'mission' ? 'mission' : member.reveal ? 'revealed' : 'waiting');
+    return { v, scene, member };
+  }
+
+  goTo(scene: PreviewScene): void {
+    this.stopVoting();
+    this.reserveBallot = true;
+    this.staticScene = null;
+    switch (scene) {
+      case 'welcome':
+      case 'lobby':
+      case 'excluded':
+      case 'outsider':
+        this.staticScene = scene;
+        if (scene === 'outsider') this.game.setPhase('mission');
+        break;
+      case 'mission':
+        this.game.setPhase('mission');
+        break;
+      case 'waiting':
+      case 'revealed':
+        this.game.previewTurn(this.member.id, scene === 'revealed');
+        break;
+      default:
+        // A direct jump to a count has sample ballots even if its vote was never rehearsed.
+        for (const award of ['useless', 'surprise'] as const) {
+          if (scene === 'end' || scene === `result-${award}`) {
+            this.game.gotoAwards(`vote-${award}`);
+            for (const voter of this.remainingVoters()) this.cast(voter, award);
+          }
+        }
+        this.game.gotoAwards(scene);
+        this.sync();
+    }
+    this.hub.bump();
+  }
+
+  requireActiveMember(): UserRow {
+    if (this.staticScene) throw new GameError('PREVIEW_CLOSED', '请先进入对应的体验阶段');
+    return this.member;
+  }
+
+  private remainingVoters(): UserRow[] {
+    const voted = new Set(this.game.stageState().awards?.vote?.votedIds);
+    return this.users.filter((user) => (!this.reserveBallot || user.id !== this.member.id) && !voted.has(user.id));
+  }
+
+  private cast(voter: UserRow, award: AwardKey): void {
+    const favourites = [1, 4, 4, 8, 8, 11].map((index) => this.users[index % this.users.length]!);
+    const pool = (this.random(4) === 0 ? this.users : favourites).filter((user) => user.id !== voter.id);
+    this.game.vote(voter, award, pool[this.random(pool.length)]!.id);
+  }
+
+  /** Ballots trickle in while a demo vote is open. */
   sync(): void {
+    this.staticScene = null;
     const scene = this.game.stageState().awards?.scene;
     const award: AwardKey | null = scene === 'vote-useless' ? 'useless' : scene === 'vote-surprise' ? 'surprise' : null;
     this.stopVoting();
     if (!award) return;
-    // A few favourites make for a closer count (wrapping round when the rehearsal is very small).
-    const favourites = [1, 4, 4, 8, 8, 11].map((index) => this.users[index % this.users.length]!);
-    const cast = () => {
-      const voted = new Set(this.game.stageState().awards?.vote?.votedIds ?? []);
-      const voter = this.users.find((user) => !voted.has(user.id));
+    this.timer = setInterval(() => {
+      const voter = this.remainingVoters()[0];
       if (!voter) return this.stopVoting();
-      const pool = (this.random(4) === 0 ? this.users : favourites).filter((user) => user.id !== voter.id);
-      try {
-        this.game.vote(voter, award, pool[this.random(pool.length)]!.id);
-      } catch {
-        this.stopVoting();
-      }
-    };
-    this.timer = setInterval(cast, 650);
+      this.cast(voter, award);
+    }, 650);
     this.timer.unref();
   }
 

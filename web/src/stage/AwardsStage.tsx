@@ -62,7 +62,7 @@ function Paparazzi({ data, sceneAt, api }: { data: NonNullable<StageAwards['papa
           <span className="caps">{PAPARAZZI.latin}</span>
           <h1>{PAPARAZZI.title}</h1>
         </header>
-        <p className="award-empty">这一次，没有人留下照片</p>
+        <p className="award-empty">本轮无人获奖</p>
       </div>
     );
   }
@@ -77,7 +77,12 @@ function Paparazzi({ data, sceneAt, api }: { data: NonNullable<StageAwards['papa
         <span className="caps">{PAPARAZZI.latin}</span>
         <h1>{PAPARAZZI.title}</h1>
       </header>
-      <div className="podium">
+      {columns.length > 6 ? (
+        <div className="podium-tie">
+          <p className="label">{top} 张 · 并列第一</p>
+          <div>{columns.map(({ person }) => <span key={person.id}>{person.name}</span>)}</div>
+        </div>
+      ) : <div className="podium">
         {columns.map(({ person, count }) => {
           const shown = Math.min(count, level);
           const winner = done && count === top;
@@ -93,8 +98,8 @@ function Paparazzi({ data, sceneAt, api }: { data: NonNullable<StageAwards['papa
             </div>
           );
         })}
-      </div>
-      <p className="award-foot">共 {data.total} 张秘密合影</p>
+      </div>}
+      <p className="award-foot">未被猜中的天使 · 共 {data.total} 张合影</p>
     </div>
   );
 }

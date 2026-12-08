@@ -27,13 +27,13 @@ export function Home() {
 
   return (
     <>
-      <View state={state} refresh={refresh} />
+      <MemberView state={state} refresh={refresh} />
       <Footer state={state} refresh={refresh} />
     </>
   );
 }
 
-function View({ state, refresh }: { state: ClientState; refresh: () => Promise<void> }) {
+export function MemberView({ state, refresh }: { state: ClientState; refresh: () => Promise<void> }) {
   switch (state.phase) {
     case 'lobby':
       return <Lobby state={state} />;

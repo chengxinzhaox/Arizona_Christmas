@@ -26,7 +26,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
   const ceremony = stage.ceremony!;
   const people = stage.people;
   const count = people.length;
-  const { index, step, stepAt, seed, person, angelId } = ceremony;
+  const { index, step, stepAt, seed, person, angelId, guessId } = ceremony;
 
   const slotOf = useMemo(() => new Map(people.map((member, slot) => [member.id, slot])), [people]);
   const { radius, size } = ringLayout(count);
@@ -156,6 +156,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
     index < 0 ? 'opening' : index >= count ? 'finale' : step === 'call' ? (picked ? 'asking' : 'picking') : reveal;
   const together = mode === 'together';
   const angel = angelId === null ? null : (people.find((member) => member.id === angelId) ?? null);
+  const guess = guessId === null ? null : (people.find((member) => member.id === guessId) ?? null);
   const showingPhotos = step === 'photos' && person !== null && angel !== null;
 
   const halos = useMemo(() => {
@@ -170,6 +171,8 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
     if (together && member.id === angelId) return 'right';
     return 'ring';
   };
+
+  const canGuess = mode === 'asking' && !ceremony.guessLocked;
 
   return (
     <div className="ceremony" data-mode={mode} data-photos={showingPhotos || undefined}>
@@ -211,6 +214,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                   at !== 'ring' ? 'is-up' : '',
                   `at-${at}`,
                   halos.has(member.id) ? 'has-halo' : '',
+                  member.id === guessId && !together ? 'is-guess' : '',
                   mode === 'found' && member.id === angelId ? 'is-found' : '',
                   done.has(member.id) ? 'is-done' : '',
                 ].join(' ')}
@@ -218,9 +222,15 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                 style={{ '--dx': place.x - home.x, '--dy': place.y - home.y, '--k': place.k } as CSSProperties}
               >
                 {at === 'right' && <Wings className="slot-wings" />}
-                <span className="slot-face">
+                <button
+                  className="slot-face"
+                  disabled={api.sending || !canGuess || member.id === person?.id}
+                  onClick={() => api.act('guess', { personId: person!.id, guessId: guessId === member.id ? null : member.id })}
+                  aria-label={member.name}
+                  aria-pressed={member.id === guessId}
+                >
                   <Bauble person={member} size="var(--seat)" halo={halos.has(member.id)} cap={false} />
-                </span>
+                </button>
                 <span
                   className="slot-name"
                   data-cut={name.max === null ? undefined : ''}
@@ -258,9 +268,11 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                 {pad(count)}
               </p>
               <h2 className="heart-name">{person.name}</h2>
-              {/* The question is answered out loud, in the room; the next step reveals the truth. */}
               <p className="label heart-ask" data-hidden={mode !== 'asking' || undefined}>
-                谁是你的守护天使
+                {mode === 'asking' && (guess ? <>
+                  猜 · {guess.name}
+                  <button className="heart-reveal" disabled={api.sending} onClick={() => api.act('next', { personId: person.id })}>揭晓答案</button>
+                </> : '点选你的守护天使')}
               </p>
             </div>
           )}
@@ -277,6 +289,12 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                 <span>{person.name}</span>
                 <strong className="gilt">{angel.name}</strong>
               </div>
+              {guess &&
+                (guess.id === angel.id ? (
+                  <span className="heart-stamp">猜中了</span>
+                ) : (
+                  <p className="heart-missed">猜的是 {guess.name}</p>
+                ))}
             </div>
           )}
 
@@ -287,6 +305,7 @@ export function CeremonyStage({ stage, api }: { stage: StageState; api: StageApi
                 <br />
                 都是某个人的天使
               </h1>
+              {ceremony.correctGuesses > 0 && <p className="label">{ceremony.correctGuesses} 位猜中了自己的天使</p>}
             </div>
           )}
         </div>

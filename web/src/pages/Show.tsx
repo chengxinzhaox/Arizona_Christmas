@@ -1,6 +1,6 @@
 import { useState, type CSSProperties } from 'react';
 import type { ClientState, Person, PhotoInfo, Winners } from '../../../shared/types.ts';
-import { messageOf, photoUrl, post } from '../lib/api.ts';
+import { memberUrl, messageOf, photoUrl, post } from '../lib/api.ts';
 import { AWARDS, PAPARAZZI } from '../lib/awards.ts';
 import { Bauble } from '../ui/Bauble.tsx';
 import { useToast } from '../ui/feedback.tsx';
@@ -107,7 +107,7 @@ function Vote({ vote, refresh }: { vote: NonNullable<NonNullable<ClientState['aw
     if (!choice || sending) return;
     setSending(true);
     try {
-      await post('/api/votes', { award: vote.award, candidateId: choice.id });
+      await post(memberUrl('/api/votes'), { award: vote.award, candidateId: choice.id });
     } catch (error) {
       toast(messageOf(error));
     } finally {

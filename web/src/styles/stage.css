@@ -350,11 +350,15 @@
   position: absolute;
   left: calc(var(--s) / -2);
   top: calc(var(--s) / -2);
-  display: flex;
   width: var(--s);
   height: var(--s);
   border-radius: 50%;
+  cursor: inherit;
   transition: transform 0.22s var(--ease);
+}
+
+.stage[data-controls] .ceremony[data-mode='asking'] .slot-face:not(:disabled) {
+  cursor: pointer;
 }
 
 /*
@@ -455,6 +459,34 @@
     0 0 0 calc(var(--s) * 0.022) var(--gold-hi),
     0 0 calc(var(--s) * 0.5) rgba(243, 222, 170, 0.3),
     0 calc(var(--s) * 0.12) calc(var(--s) * 0.3) rgba(0, 0, 0, 0.5);
+}
+
+.slot.is-guess .slot-face::after {
+  content: '?';
+  position: absolute;
+  right: calc(var(--s) * -0.08);
+  top: calc(var(--s) * -0.1);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: calc(var(--s) * 0.38);
+  height: calc(var(--s) * 0.38);
+  border-radius: 50%;
+  font-family: var(--display);
+  font-size: calc(var(--s) * 0.3);
+  font-weight: 500;
+  line-height: 1;
+  color: var(--pine-900);
+  background: var(--gold-hi);
+  box-shadow: 0 0 calc(var(--s) * 0.2) rgba(243, 222, 170, 0.6);
+  animation: pop 0.45s var(--ease-spring) both;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    scale: 0.3;
+  }
 }
 
 .slot-wings {
@@ -736,11 +768,42 @@
   font-size: calc(var(--u) * 4.6);
 }
 
+/* Stamped on the corner of the person who guessed. */
+.heart-stamp {
+  position: absolute;
+  left: calc(50% - var(--u) * 26.4);
+  top: calc(var(--u) * -14.4);
+  z-index: 2;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 1) calc(var(--u) * 0.5) calc(var(--u) * 1.5);
+  border: calc(var(--u) * 0.22) solid var(--berry-hi);
+  border-radius: calc(var(--u) * 0.7);
+  font-size: calc(var(--u) * 2.4);
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  white-space: nowrap;
+  color: var(--berry-hi);
+  background: rgba(8, 23, 17, 0.72);
+  rotate: -12deg;
+  animation: stamp 0.55s var(--ease-spring) 1.9s both;
+}
+
+.heart-missed {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--u) * 15.6);
+  font-size: calc(var(--u) * 1.7);
+  letter-spacing: 0.24em;
+  color: var(--ivory-40);
+  animation: fade 1s var(--ease-soft) 2s both;
+}
+
 .heart-finale {
   top: calc(var(--u) * -9);
 }
 
 .heart-line {
+  margin-bottom: calc(var(--u) * 3.4);
   font-size: calc(var(--u) * 5.2);
   font-weight: 500;
   letter-spacing: 0.26em;
@@ -748,6 +811,10 @@
   line-height: 1.7;
   text-shadow: 0 0 calc(var(--u) * 3) var(--night), 0 0 calc(var(--u) * 1.4) var(--night);
   animation: rise 1.6s var(--ease) 5.4s both;
+}
+
+.heart-finale .label {
+  animation: fade 1.4s var(--ease-soft) 7s both;
 }
 
 .constellation {
@@ -1509,4 +1576,18 @@
 /* Hanging ornaments are sized in pixels by their layout code; names scale with them. */
 .stage .hang-name {
   font-size: calc(var(--s) * 0.21);
+}
+
+.podium-tie { position: absolute; inset: 28% 7% 12%; display: grid; align-content: center; text-align: center; }
+.podium-tie > div { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.4em 1.2em; margin-top: 1em; font-size: calc(var(--u) * 2.8); }
+.stage-controls button:disabled { opacity: 0.35; }
+
+.heart-reveal {
+  display: block;
+  margin: .65em auto 0;
+  padding: .28em 1.1em;
+  border: 1px solid var(--gold-40);
+  border-radius: 99px;
+  color: var(--gold-hi);
+  pointer-events: auto;
 }

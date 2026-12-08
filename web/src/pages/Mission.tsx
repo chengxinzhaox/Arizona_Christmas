@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
 import type { ClientState, PhotoInfo } from '../../../shared/types.ts';
-import { del, messageOf, photoUrl } from '../lib/api.ts';
+import { del, memberUrl, messageOf, photoUrl } from '../lib/api.ts';
 import { PhotoError, preparePhoto, uploadPhoto } from '../lib/photo.ts';
 import { Bauble } from '../ui/Bauble.tsx';
 import { Confirm, useToast } from '../ui/feedback.tsx';
@@ -111,7 +111,7 @@ function Opened({ state, refresh, onSeal }: { state: ClientState; refresh: () =>
     if (!removing) return;
     setBusy(true);
     try {
-      await del(`/api/photos/${removing.id}`);
+      await del(memberUrl(`/api/photos/${removing.id}`));
       await refresh();
       setRemoving(null);
     } catch (error) {

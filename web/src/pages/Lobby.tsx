@@ -16,8 +16,10 @@ export function Lobby({ state }: { state: ClientState }) {
           {state.people.length}
         </p>
         <p className="label">位已到场</p>
-        <Rule className="lobby-rule" />
-        <p className="quiet">{me.excluded ? '你暂时不在这次的名单里' : '人到齐后，为每个人匹配一位守护天使'}</p>
+        {me.excluded && <>
+          <Rule className="lobby-rule" />
+          <p className="quiet">你暂时不在这次的名单里</p>
+        </>}
       </section>
     </main>
   );

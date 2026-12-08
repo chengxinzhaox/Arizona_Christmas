@@ -1,3 +1,5 @@
+import { pageOf } from '../../../shared/routes.ts';
+
 export class ApiFailure extends Error {
   code: string;
   status: number;
@@ -9,7 +11,12 @@ export class ApiFailure extends Error {
 }
 
 /** Rehearsal mode is carried in the page address so every stage request targets the made-up event. */
-export const rehearsal = new URLSearchParams(location.search).get('demo') === '1';
+const page = pageOf(location.pathname);
+export const rehearsal = page === 'preview' || (page === 'stage' && new URLSearchParams(location.search).get('demo') === '1');
+
+export function memberUrl(path: string): string {
+  return page === 'preview' ? `${path}?demo=member` : path;
+}
 
 export function withMode(path: string): string {
   if (!rehearsal) return path;
@@ -49,7 +56,8 @@ export async function del(path: string): Promise<void> {
 }
 
 export function photoUrl(id: string, kind: 'full' | 'thumb', demo = false): string {
-  return `/api/photos/${id}/${kind}${demo ? '?demo=1' : ''}`;
+  const path = `/api/photos/${id}/${kind}`;
+  return demo ? `${path}?demo=1` : memberUrl(path);
 }
 
 export function messageOf(error: unknown): string {

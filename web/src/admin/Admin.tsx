@@ -106,7 +106,7 @@ export default function Admin() {
     ceremony.index < 0 || ceremony.index >= ceremony.total
       ? ''
       : ceremony.step === 'call'
-        ? '上台猜测'
+        ? '在大屏点选守护天使'
         : ceremony.step === 'reveal'
           ? '花环揭晓'
           : '展示照片';
@@ -129,6 +129,7 @@ export default function Admin() {
         </a>
         <h1 className="label">后台</h1>
         <span className="admin-links">
+          <a href="/admin/preview" className="link">成员体验</a>
           <a href="/stage?demo=1" target="_blank" rel="noreferrer" className="link">
             彩排
           </a>
@@ -298,7 +299,7 @@ export default function Admin() {
               onClick={() =>
                 setAsk({
                   title: '从头开始揭晓？',
-                  body: '揭晓进度会清空，上台顺序重新随机。',
+                  body: '已记录的猜测和揭晓进度会清空，上台顺序重新随机。',
                   confirm: '重新开始',
                   danger: true,
                   run: () => post('/api/admin/show', { action: 'restart' }),

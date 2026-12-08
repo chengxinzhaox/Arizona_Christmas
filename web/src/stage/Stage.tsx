@@ -18,6 +18,8 @@ const REHEARSAL_SIZES = [14, 24, 36, 48];
 export interface StageApi {
   /** Server time in milliseconds, so animations line up with when a step actually began. */
   clock: () => number;
+  sending: boolean;
+  act: (action: 'next' | 'prev' | 'guess' | 'restart', extra?: Record<string, unknown>) => void;
 }
 
 /** The big screen. One key drives the whole show; everything else follows the server. */
@@ -31,26 +33,29 @@ export default function Stage() {
   offsetRef.current = offset;
 
   const busy = useRef(false);
+  const [sending, setSending] = useState(false);
   const lastAct = useRef(0);
-  // The show is only ever moved one step forwards or backwards.
-  const act = useCallback(
-    (action: 'next' | 'prev') => {
+  const act = useCallback<StageApi['act']>(
+    (action, extra) => {
       const now = performance.now();
       // One step per press: ignore a second trigger while the first is still on its way.
-      if (busy.current || now - lastAct.current < 220) return;
+      const navigation = (action === 'next' || action === 'prev') && !extra;
+      if (busy.current || (navigation && now - lastAct.current < 220)) return;
       busy.current = true;
-      lastAct.current = now;
-      post(withMode('/api/admin/show'), { action })
+      setSending(true);
+      if (navigation) lastAct.current = now;
+      post(withMode('/api/admin/show'), { action, ...extra })
         .then(refresh)
         .catch((failure) => toast(messageOf(failure)))
         .finally(() => {
           busy.current = false;
+          setSending(false);
         });
     },
     [refresh, toast],
   );
 
-  const api = useMemo<StageApi>(() => ({ clock: () => Date.now() + offsetRef.current }), []);
+  const api = useMemo<StageApi>(() => ({ clock: () => Date.now() + offsetRef.current, act, sending }), [act, sending]);
 
   // Controls appear with the pointer and slip away again.
   const [controls, setControls] = useState(false);
@@ -69,6 +74,7 @@ export default function Stage() {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target instanceof HTMLElement && event.target.closest('button, a') && [' ', 'Enter'].includes(event.key)) return;
       // Arrow, space, enter and page keys: whatever a keyboard or a presentation clicker sends.
       if (['ArrowRight', 'PageDown', ' ', 'Enter'].includes(event.key)) {
         event.preventDefault();
@@ -113,6 +119,7 @@ export default function Stage() {
     );
   }
 
+  const awaitingGuess = stage.ceremony?.step === 'call' && stage.ceremony.person !== null && stage.ceremony.guessId === null;
   const scene = stage.phase === 'awards' ? `awards:${stage.awards?.scene}` : stage.phase === 'mission' ? 'lobby' : stage.phase;
 
   return (
@@ -134,7 +141,7 @@ export default function Stage() {
             <path d="M14.5 5.5L8 12l6.5 6.5" />
           </svg>
         </button>
-        <button onClick={() => act('next')} aria-label="下一步">
+        <button onClick={() => act('next')} aria-label="下一步" disabled={awaitingGuess || sending}>
           <svg viewBox="0 0 24 24" aria-hidden="true">
             <path d="M9.5 5.5L16 12l-6.5 6.5" />
           </svg>
