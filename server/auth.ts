@@ -117,11 +117,18 @@ export class Auth {
     const now = Date.now();
     const name = identity.name.trim().slice(0, 60);
     if (!identity.openId || !name) throw new AuthError('IDENTITY_INVALID', '飞书没有返回完整的身份信息');
-    const existing = this.db.prepare('SELECT * FROM users WHERE open_id = ?').get(identity.openId) as UserRow | undefined;
+    // Feishu assigns a different open_id to the same person in each app.
+    const matches = this.db.prepare(
+      `SELECT * FROM users WHERE open_id = ?
+       OR (tenant_key = NULLIF(?, '') AND union_id = NULLIF(?, '')) LIMIT 2`,
+    ).all(identity.openId, identity.tenantKey, identity.unionId) as unknown as UserRow[];
+    if (matches.length > 1) throw new AuthError('IDENTITY_INVALID', '飞书身份匹配到多个活动账号');
+    const existing = matches[0];
     if (existing) {
       this.db
-        .prepare('UPDATE users SET name = ?, union_id = ?, tenant_key = ?, avatar_url = ?, last_seen_at = ? WHERE id = ?')
-        .run(name, identity.unionId, identity.tenantKey, identity.avatarUrl, now, existing.id);
+        .prepare(`UPDATE users SET open_id = ?, name = ?, union_id = COALESCE(?, union_id),
+          tenant_key = COALESCE(?, tenant_key), avatar_url = ?, last_seen_at = ? WHERE id = ?`)
+        .run(identity.openId, name, identity.unionId, identity.tenantKey, identity.avatarUrl, now, existing.id);
     } else {
       this.db
         .prepare(

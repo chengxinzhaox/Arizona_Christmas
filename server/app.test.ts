@@ -165,6 +165,8 @@ test('Feishu sign-in grants admin by union_id and keeps one account per person',
   const feishu = fakeFeishu({ profile: { open_id: 'ou_host', union_id: 'on_host', name: '赵程鑫' } });
   const { app, db, close } = setup({ feishu });
   try {
+    db.prepare(`INSERT INTO users (id, open_id, union_id, tenant_key, name, created_at, last_seen_at)
+      VALUES (42, 'ou_previous_app', 'on_host', ?, '赵程鑫', 1, 1)`).run(TENANT);
     for (let round = 0; round < 2; round += 1) {
       const { authorize, cookie } = await begin(app);
       const callback = await app.request(`${ORIGIN}/api/auth/callback?code=c${round}&state=${authorize.searchParams.get('state')}`, {
@@ -177,6 +179,7 @@ test('Feishu sign-in grants admin by union_id and keeps one account per person',
       assert.equal(admin.status, 200);
     }
     assert.equal((db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n, 1);
+    assert.equal(db.prepare('SELECT open_id FROM users WHERE id = 42').get()?.open_id, 'ou_host');
   } finally {
     close();
   }
